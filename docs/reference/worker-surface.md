@@ -510,6 +510,33 @@ re-raise — as is a `ChildWorkflowError` from a local validation failure (no
 `CancelledFailure`, and a rehydrated `ContractError` re-raises the
 `ApplicationFailure` it was read from.
 
+#### `bestEffort(result, onFailure)`
+
+```typescript
+function bestEffort<T, E>(
+  result: AsyncResult<T, E>,
+  onFailure: (failure: unknown) => void,
+): Promise<T | undefined>;
+```
+
+The counterpart to `propagateFailure`, for a step that must not block the
+outcome — a notification, an audit write. Resolves the value on `Ok`; on any
+failure (an `Err` or a defect) calls `onFailure` and resolves `undefined`.
+
+```typescript
+import { bestEffort } from "@temporal-contract/worker/workflow";
+
+await bestEffort(context.activities.sendNotification(input), (failure) =>
+  log.warn(`notification failed: ${String(failure)}`),
+);
+```
+
+**Cancellation is never absorbed.** `ActivityCancelledError`,
+`ChildWorkflowCancelledError`, `WorkflowCancelledError` and a raw
+`CancelledFailure` are re-raised before `onFailure` runs, so the workflow still
+ends `Cancelled`. That is the reason to use this helper instead of a
+hand-written fold.
+
 #### `rethrowCancellation(error): never`
 
 Re-raise a cancellation that surfaced on the modeled `Err(...)` channel.

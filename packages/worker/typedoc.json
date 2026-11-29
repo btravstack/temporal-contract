@@ -1,5 +1,27 @@
 {
   "extends": "@btravstack/typedoc/base.json",
   "entryPoints": ["src/activity.ts", "src/worker.ts", "src/workflow.ts"],
-  "out": "docs"
+  "out": "docs",
+  "excludeExternals": true,
+  "externalSymbolLinkMappings": {
+    "@temporalio/common": {
+      "ApplicationFailure": "https://typescript.temporal.io/api/classes/common.ApplicationFailure",
+      "CancelledFailure": "https://typescript.temporal.io/api/classes/common.CancelledFailure",
+      "TerminatedFailure": "https://typescript.temporal.io/api/classes/common.TerminatedFailure",
+      "TimeoutFailure": "https://typescript.temporal.io/api/classes/common.TimeoutFailure",
+      "*": "https://typescript.temporal.io/api/namespaces/common"
+    },
+    "@standard-schema/spec": {
+      "*": "https://standardschema.dev/"
+    },
+    "unthrown": {
+      "*": "https://btravstack.github.io/unthrown/"
+    },
+    "@temporal-contract/contract": {
+      "*": "https://btravstack.github.io/temporal-contract/api/contract/"
+    },
+    "@temporal-contract/client": {
+      "*": "https://btravstack.github.io/temporal-contract/api/client/"
+    }
+  }
 }

@@ -1,3 +1,6 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { defineConfig } from "vitepress";
 import { withMermaid } from "vitepress-plugin-mermaid";
 
@@ -155,6 +158,21 @@ export default withMermaid(
 
     sitemap: {
       hostname: SITE_URL,
+    },
+
+    // llms.txt (llmstxt.org): the sidebar as an index an agent reads in one
+    // request. Generated here so it cannot drift from the navigation.
+    async buildEnd({ outDir }) {
+      const sections = DOCS_SIDEBAR.map(
+        ({ text, items }) =>
+          `## ${text}\n\n${items
+            .map((item) => `- [${item.text}](${SITE_URL}${item.link.slice(1)})`)
+            .join("\n")}`,
+      );
+      await writeFile(
+        join(outDir, "llms.txt"),
+        `# temporal-contract\n\n> ${SITE_DESCRIPTION}\n\n${sections.join("\n\n")}\n`,
+      );
     },
 
     // Inject canonical URLs and dynamic meta tags for each page to prevent duplicate content issues

@@ -62,7 +62,7 @@ export type TypedScheduleActionOverrides = Pick<
  * `scheduleId`, `spec`, `policies`, `state`, and `memo` are Temporal's own
  * schedule-level `ScheduleOptions`. `args` is typed against the destination
  * workflow's input schema (omittable when the schema accepts `undefined`).
- * Workflow-action–level overrides nest under {@link action} so memo and
+ * Workflow-action–level overrides nest under `action` so memo and
  * other fields with the same name don't collide between the two scopes.
  */
 export type TypedScheduleCreateOptions<
