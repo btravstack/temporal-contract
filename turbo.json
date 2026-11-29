@@ -11,6 +11,10 @@
     },
     "test:integration": {
       "dependsOn": ["^build"],
+      // Strict env mode drops these otherwise, and testcontainers needs them
+      // on Colima, Podman or rootless Docker (e.g.
+      // TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE, TESTCONTAINERS_RYUK_DISABLED).
+      "passThroughEnv": ["TESTCONTAINERS_*", "DOCKER_*"],
       "cache": false
     },
     "dev": {
@@ -33,6 +37,23 @@
       // site with the root base and 404s every asset.
       "env": ["DOCS_BASE", "DOCS_VERSIONS"],
       "outputs": [".vitepress/dist/**"]
+    },
+    // `testing` compiles its sibling packages' SOURCES through tsconfig `paths`
+    // (they are peers, so they are not in its dependency graph). Without these
+    // inputs a change in `worker/src` that breaks `testing` is a cache hit.
+    "@temporal-contract/testing#typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/{client,contract,worker}/src/**"]
+    },
+    "@temporal-contract/testing#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/{client,contract,worker}/src/**"],
+      "outputs": ["dist/**"]
+    },
+    "@temporal-contract/testing#build:docs": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/{client,contract,worker}/src/**"],
+      "outputs": ["docs/**"]
     },
     "check:package": {
       "dependsOn": ["build"],
