@@ -405,12 +405,13 @@ export function createExecuteChildWorkflow<
 
     const { definition: childDefinition, taskQueue, workflowId } = validationResult.value;
 
+    let result: unknown;
     try {
       // Transmit the caller's ORIGINAL args — validated above, parsed by
       // the child workflow on receive (D1).
       const { args: childArgs, workflowId: callerWorkflowId, ...temporalOptions } = options;
       const childWorkflowId = workflowId ?? (callerWorkflowId as string | undefined);
-      const result = await executeChild(childWorkflowName, {
+      result = await executeChild(childWorkflowName, {
         ...(temporalOptions as Omit<
           ChildWorkflowOptions,
           "taskQueue" | "args" | "workflowId" | "workflowIdReusePolicy"
@@ -420,19 +421,6 @@ export function createExecuteChildWorkflow<
         taskQueue,
         args: [childArgs],
       });
-
-      const outputValidationResult = await validateChildWorkflowOutput(
-        childDefinition,
-        result,
-        childWorkflowName,
-      );
-
-      assertNoDefect(outputValidationResult);
-      if (outputValidationResult.isErr()) {
-        return Err(outputValidationResult.error);
-      }
-
-      return Ok(outputValidationResult.value as Ok);
     } catch (error) {
       const declared = await rehydrateChildWorkflowError(
         error,
@@ -444,6 +432,22 @@ export function createExecuteChildWorkflow<
           classifyChildWorkflowError("executeChild", error, String(childWorkflowName))) as E,
       );
     }
+
+    // Outside the `try`: the child SUCCEEDED, so a throw from here on is this
+    // side's output schema (a defect), not a child failure to classify — the
+    // same split `startChildWorkflow().result()` makes.
+    const outputValidationResult = await validateChildWorkflowOutput(
+      childDefinition,
+      result,
+      childWorkflowName,
+    );
+
+    assertNoDefect(outputValidationResult);
+    if (outputValidationResult.isErr()) {
+      return Err(outputValidationResult.error);
+    }
+
+    return Ok(outputValidationResult.value as Ok);
   };
   return makeAsyncResult<Ok, E>(work);
 }
