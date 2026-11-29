@@ -82,11 +82,13 @@ Dropping the messages and keeping only paths makes the plaintext part of a
 validation failure a function of the _schema_, not the _input_. Bounding it to
 five paths keeps a huge invalid array from producing a huge message.
 
-One exception: a path names the **keys** it walked. For a fixed-shape object
-those are your field names, but for a record keyed by input
-(`z.record(z.string(), ...)`) the key is data — `{ "jane@example.com": ... }`
-fails as `at ["jane@example.com"]`. Do not key records by personal data or
-secrets.
+One limit: a path names the **keys** it walked. For a fixed-shape object those
+are your field names, but for a record keyed by input
+(`z.record(z.string(), ...)`) the key is data. A key that is not a plain
+identifier, or is longer than 64 characters, is printed as `[…]` —
+`{ "jane@example.com": ... }` fails as `at scores[…]`. A key that _looks_ like
+a field name (`jane`) cannot be told apart from one and is still printed, so do
+not key records by personal data or secrets.
 `formatIssue`, which renders path **and** message, is still exported for
 in-process diagnostics — don't use it to build text that crosses a Temporal
 boundary.

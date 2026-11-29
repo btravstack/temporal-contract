@@ -43,6 +43,9 @@ export function formatIssue(issue: StandardSchemaV1.Issue): string {
 /** Maximum number of issue paths {@link summarizeIssues} lists before eliding the rest. */
 const MAX_SUMMARIZED_ISSUES = 5;
 
+/** Longest key {@link summarizeIssues} prints; anything longer is elided. */
+const MAX_SUMMARIZED_KEY_LENGTH = 64;
+
 /**
  * Join a list of validation issues into a single, **redacted** message: only
  * the failing paths, never the schema-provided message text, capped at the
@@ -54,11 +57,23 @@ const MAX_SUMMARIZED_ISSUES = 5;
  * in their messages (Valibot: `Invalid email: Received "jane@x"`) — so the
  * messages are dropped and the length is bounded. The full issues stay
  * available, in process, on the error objects' `issues` property.
+ *
+ * Keys are input too when a schema is a record (`{ "jane@x": … }` fails at
+ * path `["jane@x"]`), so a key that is not a plain identifier, or is longer
+ * than 64 characters, is printed as `[…]`. An identifier-shaped record key
+ * cannot be told from a field name and is still printed.
  */
 export function summarizeIssues(issues: ReadonlyArray<StandardSchemaV1.Issue>): string {
-  const listed = issues.slice(0, MAX_SUMMARIZED_ISSUES).map(formatIssuePath).join("; ");
+  const listed = issues
+    .slice(0, MAX_SUMMARIZED_ISSUES)
+    .map((issue) => formatIssuePath(issue, true))
+    .join("; ");
   const rest = issues.length - MAX_SUMMARIZED_ISSUES;
   return rest > 0 ? `${listed}; …and ${rest} more` : listed;
+}
+
+function isPrintableKey(key: string): boolean {
+  return key.length <= MAX_SUMMARIZED_KEY_LENGTH && SAFE_IDENTIFIER.test(key);
 }
 
 /**
@@ -72,8 +87,11 @@ export function summarizeIssues(issues: ReadonlyArray<StandardSchemaV1.Issue>): 
  *   escaping (handles dots, spaces, leading digits, the empty string, the
  *   literal string `"0"`, embedded quotes, etc.)
  * - Symbol / other `PropertyKey` → `[Symbol(name)]`
+ *
+ * With `redactKeys`, string keys that are not short identifiers render as
+ * `[…]` — see {@link summarizeIssues}.
  */
-function formatIssuePath(issue: StandardSchemaV1.Issue): string {
+function formatIssuePath(issue: StandardSchemaV1.Issue, redactKeys = false): string {
   if (issue.path === undefined || issue.path.length === 0) {
     return "at root";
   }
@@ -84,6 +102,8 @@ function formatIssuePath(issue: StandardSchemaV1.Issue): string {
       segment !== null && typeof segment === "object" && "key" in segment ? segment.key : segment;
     if (typeof key === "number") {
       path += `[${key}]`;
+    } else if (redactKeys && typeof key === "string" && !isPrintableKey(key)) {
+      path += "[…]";
     } else if (typeof key === "string" && SAFE_IDENTIFIER.test(key)) {
       path += i === 0 ? key : `.${key}`;
     } else if (typeof key === "string") {
