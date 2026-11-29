@@ -108,8 +108,21 @@ export class WorkflowAlreadyStartedError extends TaggedError(WORKFLOW_ALREADY_ST
 }
 
 /**
+ * Temporal answers "not found" for two different situations: the execution
+ * never existed, or it exists but has already closed (signalling a completed
+ * workflow reports `workflow execution already completed`). Its own message
+ * is the only thing that tells them apart, so it is appended.
+ */
+function reportedBy(cause: unknown): string {
+  return cause instanceof Error && cause.message !== ""
+    ? ` Temporal reported: ${cause.message}`
+    : "";
+}
+
+/**
  * Surfaced on the Err channel when an operation targets a workflow execution
- * that doesn't exist in the namespace — Temporal's `WorkflowNotFoundError`.
+ * that doesn't exist in the namespace, or that has already closed — Temporal's
+ * `WorkflowNotFoundError`. The message ends with what Temporal reported.
  *
  * Returned from:
  * - handle methods: `signal`, `query`, `executeUpdate`, `result`,
@@ -127,7 +140,7 @@ export class WorkflowExecutionNotFoundError extends TaggedError(
 }> {
   constructor(workflowId: string, runId?: string, cause?: unknown) {
     super({ workflowId, runId, cause });
-    this.message = `Workflow execution "${workflowId}"${runId ? ` (run "${runId}")` : ""} not found in namespace.`;
+    this.message = `Workflow execution "${workflowId}"${runId ? ` (run "${runId}")` : ""} not found in namespace.${reportedBy(cause)}`;
   }
 }
 
@@ -510,7 +523,7 @@ export class ActivityExecutionNotFoundError extends TaggedError(
 }> {
   constructor(activityId: string, runId?: string, cause?: unknown) {
     super({ activityId, runId, cause });
-    this.message = `Activity execution "${activityId}"${runId ? ` (run "${runId}")` : ""} not found in namespace.`;
+    this.message = `Activity execution "${activityId}"${runId ? ` (run "${runId}")` : ""} not found in namespace.${reportedBy(cause)}`;
   }
 }
 

@@ -300,6 +300,10 @@ export function validateWorkflowInput(
 /**
  * The contract's workflow-ID derivation applied to the validated input, or
  * `undefined` when the workflow declares none (the caller supplies the ID).
+ *
+ * A derivation that returns anything but a non-empty string is a contract
+ * bug. It throws here — every caller sits inside a combinator, so it surfaces
+ * as a defect naming the cause — rather than reaching Temporal as an empty ID.
  */
 export function deriveWorkflowId(
   definition: AnyWorkflowDefinition,
@@ -308,8 +312,18 @@ export function deriveWorkflowId(
   // The structural slot types its parameter `never` so plain-object contracts
   // stay assignable (see `WorkflowDefinition`); the value passed here is the
   // validated input the derivation was written against.
-  const derive = definition.workflowId as ((input: unknown) => string) | undefined;
-  return derive?.(validatedInput);
+  const derive = definition.workflowId as ((input: unknown) => unknown) | undefined;
+  if (derive === undefined) return undefined;
+  const workflowId = derive(validatedInput);
+  if (typeof workflowId !== "string" || workflowId === "") {
+    // oxlint-disable-next-line unthrown/no-throw -- defect-channel routing: a contract bug; this throw inside the callers' `map` becomes a defect
+    throw new TechnicalError(
+      `The contract's workflowId derivation must return a non-empty string, got ${
+        typeof workflowId === "string" ? '""' : typeof workflowId
+      }.`,
+    );
+  }
+  return workflowId;
 }
 
 /**

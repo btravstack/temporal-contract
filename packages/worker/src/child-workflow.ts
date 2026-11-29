@@ -11,7 +11,7 @@ import type {
   SignalDefinition,
 } from "@temporal-contract/contract";
 import { summarizeIssues } from "@temporal-contract/contract";
-import type { ContractErrorUnion } from "@temporal-contract/contract/errors";
+import { type ContractErrorUnion, TechnicalError } from "@temporal-contract/contract/errors";
 import { _internal_reusePolicyFor } from "@temporal-contract/contract/internal";
 import {
   type ChildWorkflowHandle,
@@ -217,11 +217,21 @@ function getAndValidateChildWorkflow<
     // The structural slot types its parameter `never` so plain-object
     // contracts stay assignable; the derivation was written against the
     // validated input, which is what it receives here.
-    const derive = childDefinition.workflowId as ((input: unknown) => string) | undefined;
+    const derive = childDefinition.workflowId as ((input: unknown) => unknown) | undefined;
+    const workflowId = derive?.(inputResult.value);
+    // Same rule as the client's `deriveWorkflowId`: a contract bug, so a
+    // defect, rather than an empty ID reaching Temporal.
+    if (derive !== undefined && (typeof workflowId !== "string" || workflowId === "")) {
+      // oxlint-disable-next-line unthrown/no-throw -- defect-channel routing: a contract bug; this throw inside makeAsyncResult becomes a defect
+      throw new TechnicalError(
+        `Child workflow "${childWorkflowName}": the contract's workflowId derivation must return ` +
+          `a non-empty string, got ${typeof workflowId === "string" ? '""' : typeof workflowId}.`,
+      );
+    }
     return Ok({
       definition: childDefinition as TChildContract["workflows"][TChildWorkflowName],
       taskQueue: childContract.taskQueue,
-      workflowId: derive?.(inputResult.value),
+      workflowId: workflowId as string | undefined,
     });
   });
 }

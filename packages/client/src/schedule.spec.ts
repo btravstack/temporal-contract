@@ -443,6 +443,31 @@ describe("TypedClient.schedule", () => {
       }
       expect(tempHandle.update).not.toHaveBeenCalled();
     });
+
+    it("update rejects a key typed differently from the declared kind, even when the value fits", async () => {
+      const tempHandle = createMockHandle();
+      mockSchedule.getHandle.mockReturnValue(tempHandle);
+
+      const result = await searchClient.schedule.getHandle("search-sweep").update((() => ({
+        spec: {},
+        action: {
+          type: "startWorkflow",
+          workflowType: "processOrder",
+          taskQueue: "schedule-search-q",
+          args: [{ orderId: "ORD-1" }],
+          // `customerId` is declared KEYWORD; a string satisfies both kinds.
+          typedSearchAttributes: [
+            { key: defineSearchAttributeKey("customerId", "TEXT"), value: "CUST-9" },
+          ],
+        },
+      })) as never);
+
+      expect(result).toBeDefect();
+      expect(result.isDefect() && (result.cause as RuntimeClientError).message).toContain(
+        "declared KEYWORD, but the key is typed TEXT",
+      );
+      expect(tempHandle.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("getHandle + handle methods", () => {
