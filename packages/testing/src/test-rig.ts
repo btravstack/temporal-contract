@@ -104,16 +104,6 @@ export async function testRig<TContract extends ContractDefinition>(
   // `TypedWorker.create`/`TypedClient.create` have an empty Err channel — see
   // "Setup calls have an empty Err channel" in
   // docs/explanation/the-result-model.md.
-  const worker = await TypedWorker.create({
-    contract,
-    connection: testEnv.nativeConnection,
-    workflowBundle: bundle,
-    // Spread conditionally: `TypedWorker.create` distinguishes an absent
-    // `activities` key from `activities: undefined` (a workflow-only worker
-    // must not register an activity poller).
-    ...(activities !== undefined ? { activities } : {}),
-  }).get();
-
   const typedClient = await TypedClient.create({ client: testEnv.client }).get();
   const bound = typedClient.for(contract);
 
@@ -134,6 +124,19 @@ export async function testRig<TContract extends ContractDefinition>(
       );
     }
   }
+
+  // Built last: a throw above would otherwise leave an `INITIALIZED` worker
+  // nobody owns holding the shared connection, and the environment's
+  // teardown would fail later, far from the cause.
+  const worker = await TypedWorker.create({
+    contract,
+    connection: testEnv.nativeConnection,
+    workflowBundle: bundle,
+    // Spread conditionally: `TypedWorker.create` distinguishes an absent
+    // `activities` key from `activities: undefined` (a workflow-only worker
+    // must not register an activity poller).
+    ...(activities !== undefined ? { activities } : {}),
+  }).get();
 
   // Every start call's workflow ID: the caller's own, or — for a workflow
   // whose contract derives it — the pending `workflowIdFor` lookup.

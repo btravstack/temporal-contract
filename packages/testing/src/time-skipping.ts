@@ -51,6 +51,7 @@ import {
 import type { WorkflowBundleWithSourceMap } from "@temporalio/worker";
 import { it as vitestIt, vi } from "vitest";
 
+import { RELEASE_FROM } from "./internal.js";
 import { testRig } from "./test-rig.js";
 import { bundleFor } from "./workflow-bundle.js";
 
@@ -212,24 +213,18 @@ export function createTimeSkippingContractTest<TContract extends ContractDefinit
 
       // A worker still holding the environment's native connection makes the
       // worker-scoped `testEnv` teardown fail with "Cannot close connection
-      // while Workers hold a reference to it", so wait for a final state:
-      //
-      // - `INITIALIZED` — the test never ran the worker. `runUntil` on an
-      //   already-resolved promise starts and immediately stops it, which is
-      //   the only way to release the reference from this state.
-      // - `RUNNING` — the test started it with `run()` and did not stop it.
-      //   `shutdown()` only *starts* the stop.
-      // - `STOPPING` / `DRAINING` / `DRAINED` — a stop is already under way.
+      // while Workers hold a reference to it", so drive it to a final state
+      // — `RELEASE_FROM` says how, from wherever the test left it.
       //
       // This fixture never owns the `run()` promise (the test does, via
       // `runUntil` or its own `run()`), so it polls the state instead.
-      const state = rig.worker.raw.getState();
-      if (state === "INITIALIZED") {
+      const release = RELEASE_FROM[rig.worker.raw.getState()];
+      if (release === "run-then-stop") {
         await rig.worker.raw.runUntil(Promise.resolve());
-      } else if (state === "RUNNING") {
+      } else if (release === "shutdown") {
         rig.worker.shutdown().get();
       }
-      await vi.waitUntil(() => ["STOPPED", "FAILED"].includes(rig.worker.raw.getState()), {
+      await vi.waitUntil(() => RELEASE_FROM[rig.worker.raw.getState()] === "released", {
         interval: 100,
         timeout: 10_000,
       });
