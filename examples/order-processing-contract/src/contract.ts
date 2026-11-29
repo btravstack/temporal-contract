@@ -190,8 +190,8 @@ const processOrder = defineWorkflow({
   // the run in a state this policy treats as re-runnable. What stops those
   // from double-charging is not this field but `processPayment`'s
   // `idempotencyKey`: a retried start derives the same key from the same
-  // customer and amount, so the gateway settles one charge no matter how
-  // many times the activity runs. Start policy dedupes *executions*; the
+  // order ID, so the gateway settles one charge no matter how many times
+  // the activity runs. Start policy dedupes *executions*; the
   // activity key dedupes *effects*, and Temporal's at-least-once activity
   // guarantee means only the second one can close this gap.
   startPolicy: "retry-if-failed",

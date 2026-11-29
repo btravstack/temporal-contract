@@ -13,8 +13,9 @@ This client package demonstrates:
 - Typed signals through the workflow handle — `approveOrder` with a validated
   payload, and the payload-less `cancelRequested` sent with no arguments
 - An argument-less query (`getOrderStatus`) reading live workflow state
-- The synchronous `getHandle`, returning a `Result` whose only Err is
-  `WorkflowNotInContractError`
+- The synchronous, infallible `getHandle` — it returns the handle itself; a
+  missing execution surfaces as `WorkflowExecutionNotFoundError` from the
+  handle's methods
 - A typed contract error (`PaymentDeclined`) rehydrated from a failed
   execution and matched exhaustively with unthrown's `match` + `P.tag`
 - A recurring cleanup schedule via `schedule.create(...)`, with the

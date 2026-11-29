@@ -19,8 +19,10 @@ pnpm dev
   wrapped via `qualifyFailure(...)`, domain declines produced with the typed
   `errors.PaymentDeclined(...)` constructor from the helpers argument
 - ✅ Signal and query handlers registered inside the workflow via
-  `context.defineSignal` / `context.defineQuery` (deterministic, replay-safe
+  `context.handleSignal` / `context.handleQuery` (deterministic, replay-safe
   state), including a payload-less signal and an argument-less query
+- ✅ An explicit state machine for the order lifecycle — one transition table
+  (`ORDER_TRANSITIONS`) and one `moveTo` that every status change goes through
 - ✅ An approval gate built on `condition(...)` — orders above $100 wait for
   the `approveOrder` signal (or `cancelRequested` / a timeout)
 - ✅ A typed contract error rethrown end-to-end: activity → workflow
