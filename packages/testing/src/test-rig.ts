@@ -153,15 +153,21 @@ export async function testRig<TContract extends ContractDefinition>(
   // back to the first, so walking back from the latest run alone would leave
   // the first one unreplayed — while the test reports full replay coverage.
   const settledRuns = new Map<string, Set<string>>();
+  const recordingFailures: unknown[] = [];
   const recordLatestRun = async (source: (typeof started)[number]): Promise<void> => {
     try {
       const workflowId = typeof source === "string" ? source : await source.getOrUndefined();
       if (workflowId === undefined) return;
       const { runId } = await testEnv.client.workflow.getHandle(workflowId).describe();
       settledRuns.set(workflowId, (settledRuns.get(workflowId) ?? new Set<string>()).add(runId));
-    } catch {
-      // Best effort. Either nothing was dispatched, or the failure is one the
-      // teardown's own describe() of this ID reports.
+    } catch (error) {
+      // Nothing was dispatched (e.g. the start failed contract validation
+      // before the RPC went out), so there is no run to record.
+      if (isWorkflowNotFoundError(error)) return;
+      // Anything else may have left a run unrecorded. Kept for the teardown,
+      // which fails the test rather than report replay coverage it cannot
+      // establish.
+      recordingFailures.push(error);
     }
   };
 
@@ -205,6 +211,11 @@ export async function testRig<TContract extends ContractDefinition>(
   }) as ContractClient<TContract>;
 
   onTestFinished(async () => {
+    if (recordingFailures.length > 0) {
+      // oxlint-disable-next-line unthrown/no-throw -- test-harness assertion: a run may have gone unrecorded, so replay coverage cannot be established; onTestFinished has no Result seam
+      throw recordingFailures[0];
+    }
+
     // A `Set`: a test that calls e.g. `signalWithStart` more than once against
     // the same workflow ID must not queue the same replay twice.
     const startedIds = new Set<string>();
@@ -234,6 +245,7 @@ export async function testRig<TContract extends ContractDefinition>(
         throw error;
       }
 
+      const replayed = new Set<string>();
       if (!isTerminalStatus(described.status.name)) {
         const reason = skipReasonFor(workflowId, replaySkipAllowlist);
         if (reason === undefined) {
@@ -245,11 +257,13 @@ export async function testRig<TContract extends ContractDefinition>(
               `passed to this testRig(...) call.`,
           );
         }
-        continue;
+        // Allowlisted: the unfinished run cannot be replayed. Earlier runs
+        // under the same ID closed, and are replayed below.
+        replayed.add(described.runId);
+      } else {
+        await replayChain(testEnv.client, bundle, workflowId, described.runId, replayed);
       }
 
-      const replayed = new Set<string>();
-      await replayChain(testEnv.client, bundle, workflowId, described.runId, replayed);
       // Earlier runs under a reused ID. Each one closed — that is why a later
       // run could start — so its history is complete.
       for (const runId of settledRuns.get(workflowId) ?? []) {
