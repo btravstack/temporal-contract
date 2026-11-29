@@ -167,6 +167,24 @@ describe("workflow-registration completeness check — real server", () => {
     if (shutdown.isDefect()) expect(shutdown.cause).toBeInstanceOf(TechnicalError);
   });
 
+  it("shutdown() while a drain is already under way is an Ok no-op", async ({ testEnv }) => {
+    const contract = withTaskQueue(registrationContract, nextTaskQueueId("registration"));
+    const worker = await TypedWorker.create({
+      contract,
+      connection: testEnv.nativeConnection,
+      workflowsPath: fixturePath(import.meta.url, "registration-complete.workflows"),
+    }).get();
+
+    await worker.raw.runUntil(async () => {
+      // The first call starts the drain; the worker is not STOPPED until
+      // `runUntil` returns, so the second lands on a draining worker — the
+      // repeated-SIGTERM case.
+      expect(worker.shutdown()).toBeOk();
+      expect(worker.raw.getState()).not.toBe("RUNNING");
+      expect(worker.shutdown()).toBeOk();
+    });
+  });
+
   it("errors when a declared workflow is exported under a different name (registration-name mismatch)", async ({
     testEnv,
   }) => {

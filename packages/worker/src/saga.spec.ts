@@ -163,6 +163,35 @@ describe("workflowSaga", () => {
     expect(undone).toEqual([]);
   });
 
+  it("does not carry a failure over from an earlier run of the same builder", async () => {
+    // GIVEN one builder, whose last step first says no, then throws
+    const undone: string[] = [];
+    let attempt = 0;
+    const saga = workflowSaga()
+      .step(
+        () => OkAsync("reservation"),
+        () => {
+          undone.push("release");
+          return OkAsync();
+        },
+      )
+      .step(() => {
+        attempt += 1;
+        if (attempt === 1) return ErrAsync(outOfStock());
+        // oxlint-disable-next-line unthrown/no-throw -- the throw IS the case under test: an unmodelled failure must not compensate
+        throw new Error("boom");
+      });
+
+    // WHEN it runs twice
+    await saga.run();
+    expect(undone).toEqual(["release"]);
+    await saga.run();
+
+    // THEN the second run's defect is not mistaken for the first run's
+    // contract error
+    expect(undone).toEqual(["release"]);
+  });
+
   it("answers a failed compensation as a defect that outranks the triggering failure", async () => {
     // GIVEN a saga whose second undo fails while unwinding a declared error
     const refundFailed = new ActivityError("refund", "the gateway is down");

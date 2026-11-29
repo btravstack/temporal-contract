@@ -3,8 +3,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // Entry point for worker creation utilities
 import { type ContractDefinition } from "@temporal-contract/contract";
 import { TechnicalError } from "@temporal-contract/contract/errors";
-import { Worker, type WorkerOptions } from "@temporalio/worker";
-import { fromPromise, fromThrowable, type AsyncResult, type Result } from "unthrown";
+import { Worker, type State, type WorkerOptions } from "@temporalio/worker";
+import { fromPromise, fromThrowable, Ok, type AsyncResult, type Result } from "unthrown";
 
 import type { ActivitiesHandler } from "./activity.js";
 import { _internal_declaredWorkflowName } from "./workflow-brand.js";
@@ -175,6 +175,26 @@ async function verifyWorkflowRegistration(
 }
 
 /**
+ * What {@link TypedWorker.shutdown} does from each state of Temporal's worker
+ * lifecycle (`INITIALIZED → RUNNING → STOPPING → DRAINING → DRAINED →
+ * STOPPED`, or `FAILED`). Keyed by Temporal's own `State`, so a state a
+ * future SDK adds is a compile error here until it is given an answer.
+ *
+ * - `drain` — the one legal call: start the graceful drain.
+ * - `already-draining` — a stop is under way; asking again is a no-op.
+ * - `not-running` — never started, or already finished: a defect.
+ */
+const SHUTDOWN_FROM = {
+  INITIALIZED: "not-running",
+  RUNNING: "drain",
+  STOPPING: "already-draining",
+  DRAINING: "already-draining",
+  DRAINED: "already-draining",
+  STOPPED: "not-running",
+  FAILED: "not-running",
+} as const satisfies Record<State, "drain" | "already-draining" | "not-running">;
+
+/**
  * Contract-scoped root of the typed worker surface — the worker-side sibling
  * of `TypedClient`.
  *
@@ -327,12 +347,20 @@ export class TypedWorker {
    * and the {@link run} result resolves once draining completes.
    *
    * Returns `Result<void, never>`, like the rest of the lifecycle: calling it
-   * on a worker that is not running (Temporal's `IllegalStateError`) is a
-   * programming defect, surfaced on the `Defect` channel with a
-   * {@link TechnicalError} cause instead of thrown. `.get()` at the edge
-   * rethrows it.
+   * on a worker that is not running — never started, or already stopped
+   * (Temporal's `IllegalStateError`) — is a programming defect, surfaced on
+   * the `Defect` channel with a {@link TechnicalError} cause instead of
+   * thrown. `.get()` at the edge rethrows it.
+   *
+   * Idempotent while a drain is under way: a second call (a repeated
+   * `SIGTERM`, or one arriving after Temporal began its own shutdown) is an
+   * `Ok` no-op, so `.get()` inside a signal handler cannot crash the process
+   * mid-drain.
    */
   shutdown(): Result<void, never> {
+    if (SHUTDOWN_FROM[this.raw.getState()] === "already-draining") return Ok();
+    // `drain` and `not-running` both go to Temporal: it owns the transition,
+    // and its `IllegalStateError` is the defect's cause for the latter.
     return fromThrowable(
       () => this.raw.shutdown(),
       (cause, defect) =>
