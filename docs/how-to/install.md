@@ -117,6 +117,11 @@ pnpm add -D vitest \
 
 :::
 
+Activities that heartbeat or read their `Context` import
+[`@temporalio/activity`](/how-to/implement-activities#reach-temporal-s-activity-runtime)
+directly. Add it to the worker process too, at the same version as
+`@temporalio/worker`.
+
 ::: warning Install `unthrown` explicitly
 Even if your package manager auto-installs peers, list `unthrown` in your own
 `package.json`. Your code imports its `Result` and `AsyncResult` types

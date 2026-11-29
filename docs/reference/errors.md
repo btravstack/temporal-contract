@@ -124,7 +124,11 @@ message.
 
 `_tag: "@temporal-contract/WorkflowExecutionNotFoundError"` · channel: `err`
 
-The targeted **execution** does not exist in the namespace.
+The targeted **execution** does not exist in the namespace — or it exists but
+has already closed. Temporal answers "not found" for both (signalling a
+completed workflow, for example), so the message ends with what Temporal
+reported: `… not found in namespace. Temporal reported: workflow execution
+already completed`.
 
 | Property     | Type                  |
 | ------------ | --------------------- |
@@ -203,6 +207,48 @@ if (error.cause instanceof ApplicationFailure) {
 From `executeWorkflow` and `handle.result()` — also for a failure whose `type`
 names a declared contract error but does not rehydrate into it (see
 `onRehydrationMiss` on [`TypedClient.create`](/reference/client-surface#typedclient-create-options)).
+
+### `WorkflowCancelledError`, `WorkflowTerminatedError`, `WorkflowTimeoutError`
+
+`_tag: "@temporal-contract/<name>"` · channel: `err`
+
+The three ways an awaited workflow ends without completing or failing. Each
+carries `workflowId` and the original Temporal failure as `cause`.
+
+| Class                     | Meaning                              | `cause`                                                     |
+| ------------------------- | ------------------------------------ | ----------------------------------------------------------- |
+| `WorkflowCancelledError`  | The execution ended `Cancelled`      | `CancelledFailure`                                          |
+| `WorkflowTerminatedError` | The execution was terminated         | `TerminatedFailure` — its `message` is the terminate reason |
+| `WorkflowTimeoutError`    | The execution or run timeout elapsed | `TimeoutFailure` — its `timeoutType` names which one        |
+
+From `executeWorkflow` and `handle.result()`. Give cancellation its own
+matcher arm: a handler that maps every `err` to "failed" reports a deliberate
+cancel as a breakage.
+
+These are the **client's** classes. The worker package exports its own
+`WorkflowCancelledError` (from `cancellableScope`), described
+[below](#workflowcancellederror).
+
+### Standalone activity errors
+
+`_tag: "@temporal-contract/<name>"` · channel: `err`
+
+For [standalone activities](/reference/client-surface#startactivity-activityname-options)
+started from a client. Every one carries `activityId`.
+
+| Class                            | Meaning                                                                             | Also carries                          |
+| -------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
+| `ActivityValidationError`        | Input (before the start) or output (on receive) fails its schema                    | `activityName`, `direction`, `issues` |
+| `ActivityAlreadyStartedError`    | The activity ID is taken by a running execution, or by one the reuse policy rejects | `activityType`, `cause`               |
+| `ActivityExecutionNotFoundError` | No such activity execution in the namespace                                         | `runId`, `cause`                      |
+| `ActivityFailedError`            | The activity failed with something other than a declared contract error             | `cause` — the **unwrapped** failure   |
+| `ActivityCancelledError`         | The activity ended `Canceled`                                                       | `cause` — `CancelledFailure`          |
+| `ActivityTerminatedError`        | The activity was terminated                                                         | `cause` — `TerminatedFailure`         |
+| `ActivityTimeoutError`           | The activity timed out                                                              | `cause` — `TimeoutFailure`            |
+
+These are the **client's** classes, keyed by `activityId`. The worker package
+exports a different `ActivityCancelledError`, keyed by `activityName`, for an
+activity called from a workflow — see [below](#activitycancellederror).
 
 ### Query and update errors
 
@@ -397,6 +443,10 @@ the defect channel instead.
 | `executeUpdateWithStart`                        | `WorkflowValidationError \| UpdateValidationError \| WorkflowAlreadyStartedError \| UpdateRejectedError \| UpdateFailedError \| UpdateRpcTimeoutOrCancelledError`                     |
 | `handle.result()`                               | `ContractErrorUnion \| WorkflowValidationError \| WorkflowFailedError \| WorkflowCancelledError \| WorkflowTerminatedError \| WorkflowTimeoutError \| WorkflowExecutionNotFoundError` |
 | `handle.terminate/cancel/describe/fetchHistory` | `WorkflowExecutionNotFoundError`                                                                                                                                                      |
+| `startActivity`                                 | `ActivityValidationError \| ActivityAlreadyStartedError`                                                                                                                              |
+| `executeActivity`                               | the above, plus everything the activity handle's `result()` can produce                                                                                                               |
+| activity `handle.result()`                      | `ContractErrorUnion \| ActivityValidationError \| ActivityFailedError \| ActivityCancelledError \| ActivityTerminatedError \| ActivityTimeoutError \| ActivityExecutionNotFoundError` |
+| activity `handle.describe/cancel/terminate`     | `ActivityExecutionNotFoundError`                                                                                                                                                      |
 | `schedule.create`                               | `WorkflowValidationError \| ScheduleAlreadyExistsError`                                                                                                                               |
 | `schedule` handle methods                       | `ScheduleNotFoundError`                                                                                                                                                               |
 
