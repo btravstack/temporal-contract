@@ -7,7 +7,6 @@ import {
   processPaymentUseCase,
   purgeExpiredOrdersUseCase,
   reserveInventoryUseCase,
-  releaseInventoryUseCase,
   createShipmentUseCase,
   refundPaymentUseCase,
 } from "../dependencies.js";
@@ -115,15 +114,6 @@ export const activities = declareActivitiesHandler({
           qualifyFailure("INVENTORY_RESERVATION_FAILED", {
             expected: InventoryError,
             message: "Inventory reservation failed",
-          }),
-        ),
-
-      releaseInventory: ({ input: reservationId }) =>
-        fromPromise(
-          releaseInventoryUseCase.execute(reservationId),
-          qualifyFailure("INVENTORY_RELEASE_FAILED", {
-            expected: InventoryError,
-            message: "Inventory release failed",
           }),
         ),
 

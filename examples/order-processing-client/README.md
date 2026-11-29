@@ -82,7 +82,7 @@ The unified contract (`orderProcessingContract`) defines:
 
 - Global activities: `sendNotification`, `purgeExpiredOrders`
 - Workflow: `processOrder`
-  - Activities: `processPayment` (with the `PaymentDeclined` typed error), `reserveInventory`, `releaseInventory`, `createShipment`, `refundPayment`
+  - Activities: `processPayment` (with the `PaymentDeclined` typed error), `reserveInventory`, `createShipment`, `refundPayment`
   - Signals: `approveOrder` (payload), `cancelRequested` (payload-less)
   - Query: `getOrderStatus` (argument-less)
   - Errors: `PaymentDeclined`

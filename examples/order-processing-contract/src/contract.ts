@@ -113,14 +113,6 @@ const reserveInventory = defineActivity({
 });
 
 /**
- * Release reserved inventory.
- */
-const releaseInventory = defineActivity({
-  input: z.string(),
-  output: z.void(),
-});
-
-/**
  * Create a shipment for the order.
  */
 const createShipment = defineActivity({
@@ -198,7 +190,6 @@ const processOrder = defineWorkflow({
   activities: {
     processPayment,
     reserveInventory,
-    releaseInventory,
     createShipment,
     refundPayment,
   },

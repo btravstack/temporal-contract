@@ -8,9 +8,4 @@ export type InventoryPort = {
    * Reserve inventory for order items
    */
   reserveInventory(items: OrderItem[]): Promise<InventoryReservation>;
-
-  /**
-   * Release a previously reserved inventory
-   */
-  releaseInventory(reservationId: string): Promise<void>;
 };
