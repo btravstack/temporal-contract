@@ -208,7 +208,7 @@ implementation does not model surfaces on the defect channel.
 that fast-forwards timers. A workflow that sleeps 30 days finishes instantly.
 
 ```bash
-pnpm add -D @temporal-contract/testing@beta @temporalio/testing
+pnpm add -D @temporal-contract/testing @temporalio/testing
 ```
 
 ```typescript
@@ -376,7 +376,7 @@ Dockerized tier (`createGlobalSetup` / `createContractTest`) — the
 `@temporal-contract/testing` for tier 3:
 
 ```bash
-pnpm add -D @temporal-contract/testing@beta testcontainers
+pnpm add -D @temporal-contract/testing testcontainers
 ```
 
 ```typescript

@@ -42,20 +42,31 @@ the workflow with a non-determinism error.
 The rule of thumb: **if it can return a different value on a second call with
 the same inputs, it does not belong in workflow code.**
 
-## What is banned
+## What the sandbox does for you — and what it does not
 
-| Don't                             | Use instead                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------ |
-| `Date.now()`, `new Date()`        | `Date` from `@temporalio/workflow` (patched in the sandbox), or `workflowInfo().startTime` |
-| `Math.random()`                   | `uuid4()` from `@temporalio/workflow`, or generate it in an activity                       |
-| `crypto.randomUUID()`, `crypto.*` | `uuid4()`, or an activity                                                                  |
-| `setTimeout`, `setInterval`       | `sleep(duration)` from `@temporalio/workflow`                                              |
-| `process.env.*`                   | Pass via `args`, or read it in an activity                                                 |
-| `fetch`, `http`, database, disk   | Wrap in an activity                                                                        |
-| `import.meta.*`, `__dirname`      | Constant inputs, or an activity                                                            |
+Temporal's TypeScript sandbox handles most of this itself. Three groups:
 
-The sandbox patches some of these, so a violation may not fail immediately — it
-fails later, on replay, in production. Do not rely on "it worked when I ran it".
+**Patched — replay-safe, but not what the name says.** Prefer the honest
+primitive.
+
+| API                         | What it really does in a workflow         | Prefer                                               |
+| --------------------------- | ----------------------------------------- | ---------------------------------------------------- |
+| `Date.now()`, `new Date()`  | returns **workflow time**, not wall clock | `workflowInfo().startTime` for "when did this start" |
+| `Math.random()`             | a seeded, deterministic stream            | `uuid4()` from `@temporalio/workflow`                |
+| `setTimeout`, `setInterval` | a **durable Temporal timer**              | `sleep(duration)` from `@temporalio/workflow`        |
+
+**Absent — fails loudly.** `crypto.*`, `fetch`, `http`, database drivers and
+the file system are not in the sandbox at all; using one is an error the first
+time the code runs. Wrap them in an activity.
+
+**Unprotected — this is where to be careful.** Nothing stops these, and they
+fail later, on replay, in production:
+
+| Don't                        | Use instead                                |
+| ---------------------------- | ------------------------------------------ |
+| `process.env.*`              | Pass via `args`, or read it in an activity |
+| Module-level mutable state   | Workflow-local variables                   |
+| `import.meta.*`, `__dirname` | Constant inputs, or an activity            |
 
 ## Why activities can do anything
 
@@ -91,10 +102,10 @@ const results = await Promise.all(handles.map((h) => h.result()));
 **Loops and conditionals** over workflow inputs or activity results — all
 derived from recorded data.
 
-**`console.log`.** `@temporalio/workflow` patches it through Temporal's logger.
-But `console.log({ now: Date.now() })` is _not_ fine — the call is safe, the
-**value** is not. Prefer `log` from `@temporalio/workflow`, which is
-replay-aware and will not duplicate lines.
+**`console.log`.** The sandbox silences it during replay, so it will not
+duplicate lines — but it writes straight to stdout. Prefer `log` from
+`@temporalio/workflow`, which is replay-aware _and_ routed through the
+worker's logger.
 
 ## Cancellation stays deterministic
 
@@ -173,9 +184,9 @@ cancellation in the result model; keep workflow entry points in their own
 bundle, so a workflow file that imports a database driver fails to build rather
 than failing at runtime.
 
-**Does not:** stop you writing `Date.now()` in a workflow. That is a lint and
-review concern. This project enforces it with oxlint rules and a dedicated
-contributor rule; adopt something similar in your own codebase.
+**Does not:** stop you reading `process.env` or mutating module-level state
+in a workflow. That is a review concern: this project keeps a dedicated
+contributor rule for it; adopt something similar in your own codebase.
 
 ## Next
 

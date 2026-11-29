@@ -70,8 +70,9 @@ process crashes by replaying its history. Must be deterministic.
 Retried by Temporal on failure. Not replayed — its result is recorded.
 
 **Determinism** — the property that replaying a workflow's code against its
-recorded history produces the same decisions. Broken by `Date.now()`,
-`Math.random()`, direct I/O, or `process.env` reads in workflow code. See
+recorded history produces the same decisions. Broken by `process.env` reads,
+module-level mutable state, or direct I/O in workflow code (the sandbox patches
+`Date.now()`, `Math.random()` and `setTimeout` to be replay-safe). See
 [Workflow determinism](/explanation/workflow-determinism).
 
 **Replay** — re-executing workflow code against recorded history to rebuild

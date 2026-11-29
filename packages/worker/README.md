@@ -7,11 +7,11 @@
 ## Installation
 
 ```bash
-# Core packages (8.0 beta — `latest` still resolves 7.x)
-pnpm add @temporal-contract/contract@beta @temporal-contract/worker@beta \
-         @temporal-contract/client@beta
+# Core packages
+pnpm add @temporal-contract/contract @temporal-contract/worker \
+         @temporal-contract/client
 
-# Peer dependencies (stable releases)
+# Peer dependencies
 pnpm add unthrown \
   @temporalio/client @temporalio/common @temporalio/worker @temporalio/workflow
 

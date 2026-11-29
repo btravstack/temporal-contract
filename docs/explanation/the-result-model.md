@@ -94,8 +94,9 @@ const worker = created.get();
 
 This is the one place `.get()` is safe by construction. Everywhere else —
 `startWorkflow`, an activity call, `handle.result()` — the Err channel is
-populated with outcomes the contract actually models, and `.get()` would throw
-away exactly the information the Result exists to carry. Narrow those.
+populated with outcomes the contract actually models, so `.get()` does not
+compile there: it would throw away exactly the information the Result exists
+to carry. Narrow those.
 
 ## The shapes at each boundary
 
@@ -247,12 +248,12 @@ if (isOk(result)) result.value; // free functions — identical
 
 Extractors, and how each treats a defect:
 
-| Method                               | On `err`                 | On `defect`        |
-| ------------------------------------ | ------------------------ | ------------------ |
-| `.get()`                             | throws `GetError(error)` | rethrows the cause |
-| `.getOrThrow()`                      | throws the error itself  | rethrows the cause |
-| `.getOr(fallback)`                   | returns the fallback     | rethrows the cause |
-| `.getOrNull()` / `.getOrUndefined()` | `null` / `undefined`     | rethrows the cause |
+| Method                               | On `err`                            | On `defect`        |
+| ------------------------------------ | ----------------------------------- | ------------------ |
+| `.get()`                             | does not compile unless `E = never` | rethrows the cause |
+| `.getOrThrow()`                      | throws the error itself             | rethrows the cause |
+| `.getOr(fallback)`                   | returns the fallback                | rethrows the cause |
+| `.getOrNull()` / `.getOrUndefined()` | `null` / `undefined`                | rethrows the cause |
 
 Every one rethrows a defect. There is no extractor that quietly swallows a bug.
 

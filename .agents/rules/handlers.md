@@ -181,7 +181,7 @@ synchronous, infallible `typedClient.for(contract)`, which returns a
 `AsyncResult<void, never>` (a mid-run crash is a `TechnicalError`-caused
 defect; the internal promise never rejects) and `shutdown()` initiates a
 graceful drain, returning `Result<void, never>` (calling it on a worker that
-is not running is a `TechnicalError`-caused defect, not a throw). Everything else Temporal offers (`runUntil`, `getState`)
+is not running is a `TechnicalError`-caused defect, not a throw; calling it again mid-drain is an `Ok` no-op — the lifecycle table is `SHUTDOWN_FROM` in `packages/worker/src/worker.ts`). Everything else Temporal offers (`runUntil`, `getState`)
 lives on the raw escape hatch `worker.raw`.
 
 ```typescript

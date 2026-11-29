@@ -112,9 +112,16 @@ file — the ESM-safe equivalent of `require.resolve`:
 workflowsPath: workflowsPathFromURL(import.meta.url, "./workflows.js");
 ```
 
-Always include the extension, and always write `.js` even though the source is
-`.ts` — the same rule as every other ESM import. This keeps the path correct in
-both source and built layouts.
+Always include the extension, and name the file that **exists on disk**:
+Temporal's bundler checks the path before any `.js` → `.ts` mapping applies.
+A built app writes `./workflows.js`. Code run straight from TypeScript source
+(`tsx`, Vitest) needs `.ts` — derive it from the calling file to cover both:
+
+```typescript
+import { extname } from "node:path";
+
+workflowsPath: workflowsPathFromURL(import.meta.url, `./workflows${extname(import.meta.url)}`);
+```
 
 ## Structure the entry points
 
@@ -190,8 +197,9 @@ const worker = await TypedWorker.create({/* ... */}).get();
 
 process.on("SIGTERM", () => {
   console.log("draining...");
-  // `Result<void, never>` — a defect (shutting down a worker that is not
-  // running) rethrows its cause here.
+  // `Result<void, never>` — a defect (shutting down a worker that never
+  // ran, or already stopped) rethrows its cause here. A repeated signal
+  // while the worker is still draining is an `Ok` no-op.
   worker.shutdown().get();
 });
 
@@ -277,8 +285,8 @@ Runtime.install({
 ```
 
 Inside workflow code, use `log` from `@temporalio/workflow` — it is replay-safe
-and routed through this sink. A bare `console.log` in a workflow re-fires on
-every replay.
+and routed through this sink. A bare `console.log` in a workflow is silenced
+on replay too, but goes straight to stdout, past the sink.
 
 ## Next
 

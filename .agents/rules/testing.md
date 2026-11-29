@@ -7,14 +7,15 @@
 
 ## File Conventions
 
-| Type              | Location                  | Pattern                   |
-| ----------------- | ------------------------- | ------------------------- |
-| Unit tests        | `src/*.spec.ts`           | Alongside source files    |
-| Integration tests | `src/__tests__/*.spec.ts` | In `__tests__/` directory |
+| Type                   | Location                            | Pattern                                          |
+| ---------------------- | ----------------------------------- | ------------------------------------------------ |
+| Unit tests             | `src/*.spec.ts`                     | Alongside source files                           |
+| Integration tests      | `src/__tests__/*.spec.ts`           | In `__tests__/`; real server via testcontainers  |
+| In-process integration | `src/__tests__/*.inprocess.spec.ts` | In `__tests__/`; time-skipping server, no Docker |
 
 ## Vitest Configuration
 
-Each package with tests has a `vitest.config.ts` using projects. Canonical example: `packages/worker/vitest.config.ts:11-27`.
+Each package with tests has a `vitest.config.ts` using projects. Canonical example: the `projects` array in `packages/worker/vitest.config.ts` (three projects: `unit`, `integration`, `integration-inprocess`). The two core ones:
 
 ```typescript
 projects: [

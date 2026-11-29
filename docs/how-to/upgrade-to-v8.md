@@ -25,18 +25,6 @@ This page describes 7.x → the final 8.0 API. If you already track an 8.0 beta,
 read [Upgrade between 8.0 betas](/how-to/upgrade-between-8-betas) instead — it
 lists only what changed from one beta to the next.
 
-::: warning 8.0 is currently a prerelease
-The 8.0 line is published under the `beta` tag, so a plain
-`npm install @temporal-contract/contract` still resolves 7.x. Install
-explicitly — see [§1](#_1-bump-the-dependencies).
-
-`unthrown` itself is stable — only the `@temporal-contract/*` packages are on
-the `beta` tag.
-
-The [stable docs](https://btravstack.github.io/temporal-contract/) document
-7.x; you are reading the beta docs.
-:::
-
 ## 1. Bump the dependencies
 
 All four packages version together — do not mix. `@temporal-contract/contract`
@@ -44,10 +32,10 @@ is now a **peer** of the client and the worker, so install it wherever either
 runs:
 
 ```bash
-pnpm add @temporal-contract/contract@beta \
-         @temporal-contract/worker@beta \
-         @temporal-contract/client@beta
-pnpm add -D @temporal-contract/testing@beta
+pnpm add @temporal-contract/contract \
+         @temporal-contract/worker \
+         @temporal-contract/client
+pnpm add -D @temporal-contract/testing
 pnpm add unthrown@^5.11.0
 ```
 

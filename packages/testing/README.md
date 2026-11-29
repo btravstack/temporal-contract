@@ -7,12 +7,11 @@
 ## Installation
 
 ```bash
-# 8.0 beta — `latest` still resolves 7.x
-pnpm add -D @temporal-contract/testing@beta
+pnpm add -D @temporal-contract/testing
 
 # Required peers (skip what you already have)
-pnpm add @temporal-contract/contract@beta @temporal-contract/client@beta \
-         @temporal-contract/worker@beta unthrown @temporalio/client @temporalio/worker
+pnpm add @temporal-contract/contract @temporal-contract/client \
+         @temporal-contract/worker unthrown @temporalio/client @temporalio/worker
 
 # Optional peers, per entry point you use
 pnpm add -D vitest                # every entry except /activity and /workflow-bundle

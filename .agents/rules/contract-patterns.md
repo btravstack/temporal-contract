@@ -100,7 +100,7 @@ const contract = defineContract({
 });
 ```
 
-The `define*` helpers are pass-through identity functions whose only job is to give you better inference at the call site.
+The `define*` helpers are near-identity functions whose main job is better inference at the call site. The exception: `defineSignal` / `defineQuery` / `defineUpdate` fill in a "no input" schema when `input` is omitted.
 
 ## Schema Libraries
 

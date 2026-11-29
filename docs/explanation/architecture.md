@@ -57,8 +57,9 @@ already-loaded module. A live module object would already have been evaluated in
 the host runtime, with whatever side effects that entailed.
 
 `workflowsPathFromURL` is the ESM-safe resolver — there is no `require.resolve`
-in ESM. Always include the extension, and always write `.js`, so the path is
-correct in both source and built layouts.
+in ESM. Always include the extension of the file that exists on disk: `.js`
+for a built app, `.ts` when running straight from source (see
+[Configure a worker](/how-to/configure-a-worker)).
 
 ## The file layout that follows
 

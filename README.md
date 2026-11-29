@@ -143,18 +143,13 @@ partial state, nothing to unwind.
 
 ## Install
 
-> **8.0 is currently a prerelease.** npm's `latest` tag still resolves to 7.x,
-> while this README documents the v8 API. Install the `@temporal-contract/*`
-> packages with the `beta` tag until 8.0 is stable — a plain
-> `pnpm add @temporal-contract/contract` gives you the previous major.
-
 ```bash
-# Core packages (8.0 beta — `latest` still resolves 7.x). `contract` is also
-# a peer of `worker` and `client`, so it must be installed alongside them.
-pnpm add @temporal-contract/contract@beta @temporal-contract/worker@beta \
-         @temporal-contract/client@beta
+# Core packages. `contract` is also a peer of `worker` and `client`, so it
+# must be installed alongside them.
+pnpm add @temporal-contract/contract @temporal-contract/worker \
+         @temporal-contract/client
 
-# Peer dependencies (stable releases): unthrown ^5.11, @temporalio/* ^1.24
+# Peer dependencies: unthrown ^5.11, @temporalio/* ^1.24
 pnpm add unthrown \
   @temporalio/client @temporalio/common @temporalio/worker @temporalio/workflow
 
@@ -199,12 +194,9 @@ describes a compatible set.
 
 ## Stability
 
-8.0 is in **beta**: the API these docs describe can still take breaking changes
-between betas, each one recorded in the changelog with migration notes (see
-[Upgrade between 8.0 betas](https://btravstack.github.io/temporal-contract/how-to/upgrade-between-8-betas)).
-The shape of the contract API (`defineContract`, `declareWorkflow`,
-`declareActivitiesHandler`, `TypedClient`) is settled; earlier major bumps were
-migrations of the underlying result library, now settled on
+8.x is the **stable** line and follows semver: breaking changes wait for the
+next major, and every release is recorded in the changelog. Earlier major bumps
+were migrations of the underlying result library, now settled on
 [unthrown](https://github.com/btravstack/unthrown). The `unthrown` peer range
 tracks its current major line.
 

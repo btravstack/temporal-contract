@@ -178,6 +178,14 @@ const normalizeEmail = declareActivityMiddleware((invocation, next) => {
 
 An invalid substitution fails terminally with `ActivityInputValidationError`.
 
+Because it is parsed again, a substitute must be in the schema's **input**
+shape, not its output shape. `invocation.input` is the already-parsed value:
+with a transforming schema (`z.string().transform((s) => new Date(s))`,
+`z.number().transform((n) => n * 100)`), spreading it back into
+`next({ input })` runs the transform a second time. Substitute only fields
+the schema passes through unchanged, or rebuild the value in its pre-parse
+form.
+
 ## Retry inside middleware
 
 Because `next` can be called more than once, a retry is just a branch on the
