@@ -10,7 +10,10 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Pull requests only. On main, release.yml publishes from each green CI
+  # run: cancelling the run of a "release packages" commit because another
+  # push landed would leave that version in the changelog but never on npm.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
