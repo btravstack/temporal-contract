@@ -23,7 +23,7 @@ import {
  * `ActivityError` / `ActivityCancelledError` *wrapper* itself, which is a
  * `TaggedError` and NOT a `TemporalFailure` — Temporal would retry it as a
  * workflow-TASK failure forever. `declareWorkflow` maps it at the boundary
- * (see {@link toTemporalFailure}), but code in between sees the wrapper. This
+ * (see `toTemporalFailure`), but code in between sees the wrapper. This
  * helper re-raises the *original* Temporal failure that
  * `classifyActivityError` observed, right here — exactly what would have
  * escaped the workflow before activity calls returned `AsyncResult`.
@@ -151,7 +151,7 @@ export function toTemporalFailure(error: unknown): unknown {
 }
 
 /**
- * {@link toTemporalFailure}, plus the conversion of a `ContractError` thrown
+ * `toTemporalFailure`, plus the conversion of a `ContractError` thrown
  * by workflow code (`throw context.errors.X(...)`) into its `ApplicationFailure`
  * wire shape against the workflow's own declared `errors` — what every
  * workflow-sandbox boundary throws in place of the caught value.
@@ -189,7 +189,10 @@ export async function toWorkflowFailure(
  * A `Defect` (an unmodeled failure — a bug) is passed to `onFailure` like any
  * other: the caller has already declared this call non-critical, and a
  * notification bug must not block an outcome that is already authoritative.
- * Reach for {@link propagateFailure} when that is not true.
+ * Reach for {@link propagateFailure} when that is not true. The one defect
+ * that is re-raised is a raw `CancelledFailure` — what a cancelled `sleep` or
+ * `condition` wrapped in `fromSafePromise` produces — because it is the same
+ * cancellation in a different wrapper.
  *
  * @example
  * ```ts
@@ -216,6 +219,10 @@ export async function bestEffort<T, E>(
     error instanceof WorkflowCancelledError
   ) {
     rethrowCancellation(error);
+  }
+  if (error instanceof CancelledFailure) {
+    // oxlint-disable-next-line unthrown/no-throw -- cancellation re-raise at the edge: a raw CancelledFailure must end the workflow Cancelled, exactly like the typed cancellation errors above
+    throw error;
   }
 
   onFailure(error);

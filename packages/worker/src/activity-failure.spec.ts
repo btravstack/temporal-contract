@@ -5,7 +5,7 @@ import {
   CancelledFailure,
   RetryState,
 } from "@temporalio/common";
-import { ErrAsync, OkAsync } from "unthrown";
+import { ErrAsync, fromSafePromise, OkAsync } from "unthrown";
 import { describe, expect, it } from "vitest";
 
 import { bestEffort, propagateFailure } from "./activity-failure.js";
@@ -226,6 +226,20 @@ describe("bestEffort", () => {
 
     await expect(bestEffort(ErrAsync(failure), (f) => seen.push(f))).resolves.toBeUndefined();
     expect(seen).toEqual([failure]);
+  });
+
+  it("re-raises a raw CancelledFailure that arrived as a defect", async () => {
+    // What `fromSafePromise(sleep(...))` yields when the workflow is cancelled.
+    const cancelled = new CancelledFailure("workflow cancelled");
+    const seen: unknown[] = [];
+
+    await expect(
+      bestEffort(
+        fromSafePromise(() => Promise.reject(cancelled)),
+        (f) => seen.push(f),
+      ),
+    ).rejects.toBe(cancelled);
+    expect(seen).toEqual([]);
   });
 
   it("hands a defect's cause to onFailure rather than rethrowing it", async () => {
