@@ -8,7 +8,6 @@ import { CreateShipmentUseCase } from "./domain/usecases/create-shipment.usecase
 import { ProcessPaymentUseCase } from "./domain/usecases/process-payment.usecase.js";
 import { PurgeExpiredOrdersUseCase } from "./domain/usecases/purge-expired-orders.usecase.js";
 import { RefundPaymentUseCase } from "./domain/usecases/refund-payment.usecase.js";
-import { ReleaseInventoryUseCase } from "./domain/usecases/release-inventory.usecase.js";
 import { ReserveInventoryUseCase } from "./domain/usecases/reserve-inventory.usecase.js";
 import { SendNotificationUseCase } from "./domain/usecases/send-notification.usecase.js";
 import { MockInventoryAdapter } from "./infrastructure/adapters/inventory.adapter.js";
@@ -34,7 +33,6 @@ const orderRepositoryAdapter = new MockOrderRepositoryAdapter();
 
 export const processPaymentUseCase = new ProcessPaymentUseCase(paymentAdapter);
 export const reserveInventoryUseCase = new ReserveInventoryUseCase(inventoryAdapter);
-export const releaseInventoryUseCase = new ReleaseInventoryUseCase(inventoryAdapter);
 export const createShipmentUseCase = new CreateShipmentUseCase(shippingAdapter);
 export const sendNotificationUseCase = new SendNotificationUseCase(notificationAdapter);
 export const refundPaymentUseCase = new RefundPaymentUseCase(paymentAdapter);

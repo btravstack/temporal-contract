@@ -23,11 +23,4 @@ export class MockInventoryAdapter implements InventoryPort {
     logger.info({ reservationId }, `✅ Inventory reserved: ${reservationId}`);
     return result;
   }
-
-  async releaseInventory(reservationId: string): Promise<void> {
-    logger.info({ reservationId }, `🔓 Releasing inventory reservation: ${reservationId}`);
-    // Simulate inventory release
-    // In real implementation, this would release the reserved items
-    logger.info(`✅ Inventory released`);
-  }
 }
