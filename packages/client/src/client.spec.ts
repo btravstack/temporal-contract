@@ -1055,6 +1055,7 @@ describe("TypedClient", () => {
             placedAt: defineSearchAttribute({ kind: "DATETIME" }),
             tags: defineSearchAttribute({ kind: "KEYWORD_LIST" }),
             urgent: defineSearchAttribute({ kind: "BOOL" }),
+            score: defineSearchAttribute({ kind: "DOUBLE" }),
           },
         }),
         plain: defineWorkflow({
@@ -1173,6 +1174,23 @@ describe("TypedClient", () => {
       };
       expect(passed.typedSearchAttributes).toBeInstanceOf(TypedSearchAttributes);
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+      "rejects the non-finite DOUBLE %s, which JSON would send as null",
+      async (score) => {
+        const result = await searchClient.startWorkflow("processOrder", {
+          workflowId: "order-1",
+          args: { orderId: "ORD-1" },
+          searchAttributes: { score },
+        });
+
+        expect(result).toBeDefect();
+        if (result.isDefect()) {
+          expect((result.cause as RuntimeClientError).message).toContain("declared DOUBLE");
+        }
+        expect(mockWorkflow.start).not.toHaveBeenCalled();
+      },
+    );
 
     it("rejects attribute keys that aren't declared on the workflow at runtime", async () => {
       // Type-system catches this at the call site, but the runtime guard
@@ -1791,6 +1809,26 @@ describe("TypedClient — wire format (validate on send, parse on receive)", () 
     if (result.isOk()) {
       expect(result.value).toBe(42);
     }
+  });
+
+  it("handle.updates never lets the options bag replace the validated args", async () => {
+    const rawHandle = {
+      workflowId: "wf-7",
+      executeUpdate: vi.fn().mockResolvedValue(21),
+    };
+    mockWorkflow.getHandle.mockReturnValue(rawHandle);
+
+    const typedHandle = wireClient.getHandle("transformer", "wf-7");
+    await typedHandle.updates.poke(
+      "hey",
+      // A cast (or a plain-JS caller) smuggling `args` into the options bag.
+      { updateId: "u-1", args: ["smuggled"] } as never,
+    );
+
+    expect(rawHandle.executeUpdate).toHaveBeenCalledWith("poke", {
+      updateId: "u-1",
+      args: ["hey"],
+    });
   });
 });
 

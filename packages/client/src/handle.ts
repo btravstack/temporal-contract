@@ -352,7 +352,9 @@ export function createTypedHandle<TWorkflow extends AnyWorkflowDefinition>(
     makeValidationError: (name, direction, issues) =>
       new UpdateValidationError(name, direction, issues),
     invoke: (name, input, options) =>
-      workflowHandle.executeUpdate(name, { args: updateArgs(input), ...options }),
+      // Contract-owned `args` last, as at every other call site: a cast
+      // options bag must not replace the validated payload.
+      workflowHandle.executeUpdate(name, { ...options, args: updateArgs(input) }),
     validateOutput: (def) => def.output,
     // A rejected admission / failed handler is a routine business
     // failure, modeled beside the missing execution.

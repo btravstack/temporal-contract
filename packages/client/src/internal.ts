@@ -12,6 +12,7 @@ import type {
   ContractDefinition,
   ErrorDefinition,
   SearchAttributeDefinition,
+  SearchAttributeKind,
 } from "@temporal-contract/contract";
 import {
   type AnyContractError,
@@ -130,11 +131,13 @@ export function lookupActivity(
  * TypeScript surface types the values, this catches what a cast or a raw
  * call lets through before Temporal silently mis-indexes it.
  */
-const SEARCH_ATTRIBUTE_KIND_CHECKS: Record<string, (value: unknown) => boolean> = {
+const SEARCH_ATTRIBUTE_KIND_CHECKS: Record<SearchAttributeKind, (value: unknown) => boolean> = {
   TEXT: (value) => typeof value === "string",
   KEYWORD: (value) => typeof value === "string",
   INT: (value) => Number.isInteger(value),
-  DOUBLE: (value) => typeof value === "number",
+  // Finite only: `NaN` / `Infinity` have no JSON form, so the payload
+  // converter would send `null` and the attribute would silently not index.
+  DOUBLE: (value) => Number.isFinite(value),
   BOOL: (value) => typeof value === "boolean",
   DATETIME: (value) => value instanceof Date,
   KEYWORD_LIST: (value) => Array.isArray(value) && value.every((v) => typeof v === "string"),
