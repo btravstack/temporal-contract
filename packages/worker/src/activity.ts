@@ -409,7 +409,7 @@ type ContractResultActivitiesImplementations<
 
 /**
  * `true` when a workflow definition declares a non-empty `activities` map.
- * Drives the key remapping in {@link ContractResultActivitiesImplementations}
+ * Drives the key remapping in `ContractResultActivitiesImplementations`
  * so activity-less workflows don't demand placeholder `{}` entries in the
  * implementations map. An absent map and an explicitly empty `activities: {}`
  * both count as "no activities".
@@ -502,7 +502,7 @@ export type DeclareActivitiesHandlerOptions<
   contract: TContract;
   /**
    * Nested implementations map mirroring the contract's structure — see
-   * {@link ContractResultActivitiesImplementations}.
+   * `ContractResultActivitiesImplementations`.
    *
    * Wrapped in `NoInfer` so `TContract`/`TInjected` are inferred from
    * `contract`/`middleware` only: letting TypeScript infer *into* the
@@ -557,7 +557,7 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
  *
  * Flat shape: every activity (global + all workflow-local) lives at the
  * root of the returned map. See the doc comment on
- * {@link ContractResultActivitiesImplementations} for why the input you
+ * `ContractResultActivitiesImplementations` for why the input you
  * write is nested by workflow while this output is flat.
  */
 export type ActivitiesHandler<TContract extends ContractDefinition> =
