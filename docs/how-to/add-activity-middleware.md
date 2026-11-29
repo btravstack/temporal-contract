@@ -182,9 +182,11 @@ Because it is parsed again, a substitute must be in the schema's **input**
 shape, not its output shape. `invocation.input` is the already-parsed value:
 with a transforming schema (`z.string().transform((s) => new Date(s))`,
 `z.number().transform((n) => n * 100)`), spreading it back into
-`next({ input })` runs the transform a second time. Substitute only fields
-the schema passes through unchanged, or rebuild the value in its pre-parse
-form.
+`next({ input })` runs the transform a second time — on **every** field you
+kept, not only the one you changed. Spreading `invocation.input` is safe only
+when no field of the schema transforms (the example above), or when every
+transform gives the same result applied twice, like `trim()`. Otherwise
+rebuild the whole value in its pre-parse form.
 
 ## Retry inside middleware
 

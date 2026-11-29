@@ -49,24 +49,30 @@ Temporal's TypeScript sandbox handles most of this itself. Three groups:
 **Patched — replay-safe, but not what the name says.** Prefer the honest
 primitive.
 
-| API                         | What it really does in a workflow         | Prefer                                               |
-| --------------------------- | ----------------------------------------- | ---------------------------------------------------- |
-| `Date.now()`, `new Date()`  | returns **workflow time**, not wall clock | `workflowInfo().startTime` for "when did this start" |
-| `Math.random()`             | a seeded, deterministic stream            | `uuid4()` from `@temporalio/workflow`                |
-| `setTimeout`, `setInterval` | a **durable Temporal timer**              | `sleep(duration)` from `@temporalio/workflow`        |
+| API                        | What it really does in a workflow         | Prefer                                               |
+| -------------------------- | ----------------------------------------- | ---------------------------------------------------- |
+| `Date.now()`, `new Date()` | returns **workflow time**, not wall clock | `workflowInfo().startTime` for "when did this start" |
+| `Math.random()`            | a seeded, deterministic stream            | `uuid4()` from `@temporalio/workflow`                |
+| `setTimeout`               | a **durable Temporal timer**              | `sleep(duration)` from `@temporalio/workflow`        |
 
 **Absent — fails loudly.** `crypto.*`, `fetch`, `http`, database drivers and
 the file system are not in the sandbox at all; using one is an error the first
-time the code runs. Wrap them in an activity.
+time the code runs. Wrap them in an activity. Two that surprise people:
+
+- `setInterval` does not exist (only `setTimeout` is patched). Loop over
+  `sleep` instead.
+- `process` does not exist, so `process.env.REGION` throws a `ReferenceError`.
+  Pass the value in through `args`, or read it in an activity. Do not have the
+  bundler substitute it either: the value would be frozen into each build, and
+  two deployments would replay the same history differently.
 
 **Unprotected — this is where to be careful.** Nothing stops these, and they
 fail later, on replay, in production:
 
-| Don't                        | Use instead                                |
-| ---------------------------- | ------------------------------------------ |
-| `process.env.*`              | Pass via `args`, or read it in an activity |
-| Module-level mutable state   | Workflow-local variables                   |
-| `import.meta.*`, `__dirname` | Constant inputs, or an activity            |
+| Don't                        | Use instead                     |
+| ---------------------------- | ------------------------------- |
+| Module-level mutable state   | Workflow-local variables        |
+| `import.meta.*`, `__dirname` | Constant inputs, or an activity |
 
 ## Why activities can do anything
 
@@ -184,7 +190,7 @@ cancellation in the result model; keep workflow entry points in their own
 bundle, so a workflow file that imports a database driver fails to build rather
 than failing at runtime.
 
-**Does not:** stop you reading `process.env` or mutating module-level state
+**Does not:** stop you mutating module-level state or reading `import.meta`
 in a workflow. That is a review concern: this project keeps a dedicated
 contributor rule for it; adopt something similar in your own codebase.
 

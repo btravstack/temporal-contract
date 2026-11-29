@@ -237,8 +237,9 @@ export class WorkflowTerminatedError extends TaggedError(WORKFLOW_TERMINATED_ERR
 /**
  * Surfaced on the Err channel when the awaited workflow execution timed
  * out — Temporal's `WorkflowFailedError` wrapping a `TimeoutFailure`.
- * `cause` keeps the original {@link TimeoutFailure} (whose `timeoutType`
- * names which timeout fired).
+ * `cause` keeps the original {@link TimeoutFailure}. Its `timeoutType` is
+ * always `START_TO_CLOSE` here, so it does not tell an execution timeout
+ * from a run timeout.
  *
  * Returned from `executeWorkflow` and `handle.result()`.
  */
