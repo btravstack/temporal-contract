@@ -9,7 +9,7 @@ import { TypedWorker } from "@temporal-contract/worker/worker";
 import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import type { History, WorkflowBundleWithSourceMap } from "@temporalio/worker";
-import type { AsyncResult } from "unthrown";
+import { type AsyncResult, fromSafePromise } from "unthrown";
 import { onTestFinished } from "vitest";
 
 import {
@@ -63,14 +63,20 @@ type RigOptions<TContract extends ContractDefinition> = {
  * replaying each run visited is the only way to cover the whole chain.
  * Earlier runs need no `describe()` / terminal check of their own: a run
  * reachable this way already closed — that's *why* the next run exists.
+ *
+ * Starts at `fromRunId` and stops at a run already in `replayed`, so no run
+ * is replayed twice.
  */
 async function replayChain(
   client: TestWorkflowEnvironment["client"],
   bundle: WorkflowBundleWithSourceMap,
   workflowId: string,
+  fromRunId: string,
+  replayed: Set<string>,
 ): Promise<void> {
-  let runId: string | undefined = undefined;
-  for (;;) {
+  let runId = fromRunId;
+  while (!replayed.has(runId)) {
+    replayed.add(runId);
     const history: History = await client.workflow.getHandle(workflowId, runId).fetchHistory();
     await Worker.runReplayHistory({ workflowBundle: bundle }, history, workflowId);
 
@@ -142,6 +148,23 @@ export async function testRig<TContract extends ContractDefinition>(
   // whose contract derives it — the pending `workflowIdFor` lookup.
   const started: (string | AsyncResult<string, WorkflowValidationError>)[] = [];
 
+  // Workflow ID → the run that was the latest when each start call settled.
+  // A test that starts the same ID twice creates a second run with no pointer
+  // back to the first, so walking back from the latest run alone would leave
+  // the first one unreplayed — while the test reports full replay coverage.
+  const settledRuns = new Map<string, Set<string>>();
+  const recordLatestRun = async (source: (typeof started)[number]): Promise<void> => {
+    try {
+      const workflowId = typeof source === "string" ? source : await source.getOrUndefined();
+      if (workflowId === undefined) return;
+      const { runId } = await testEnv.client.workflow.getHandle(workflowId).describe();
+      settledRuns.set(workflowId, (settledRuns.get(workflowId) ?? new Set<string>()).add(runId));
+    } catch {
+      // Best effort. Either nothing was dispatched, or the failure is one the
+      // teardown's own describe() of this ID reports.
+    }
+  };
+
   const client = new Proxy(bound, {
     get(target, property, receiver) {
       const value = Reflect.get(target, property, receiver) as unknown;
@@ -152,16 +175,31 @@ export async function testRig<TContract extends ContractDefinition>(
       return (...args: readonly unknown[]) => {
         const [workflowName, bag] = args as [string, { args?: unknown } | undefined];
         const derivesId = typeof contract.workflows[workflowName]?.workflowId === "function";
-        started.push(
+        const workflowId =
           extractStartedWorkflowId(methodName, args, derivesId) ??
-            (
-              target.workflowIdFor as (
-                name: string,
-                input: unknown,
-              ) => AsyncResult<string, WorkflowValidationError>
-            )(workflowName, bag?.args),
+          (
+            target.workflowIdFor as (
+              name: string,
+              input: unknown,
+            ) => AsyncResult<string, WorkflowValidationError>
+          )(workflowName, bag?.args);
+        started.push(workflowId);
+        const call = Reflect.apply(
+          // oxlint-disable-next-line unthrown/no-ambiguous-error-type -- type-erased proxy: the four start methods have four different error unions, and the result is handed back untouched
+          value as (...rest: readonly unknown[]) => AsyncResult<unknown, unknown>,
+          target,
+          args,
         );
-        return Reflect.apply(value as (...rest: readonly unknown[]) => unknown, target, args);
+        // The same result, settled only once its run is recorded — so a later
+        // start of the same ID cannot overtake the lookup.
+        // shortcut: two starts of one ID in flight at once can still record
+        // the same run twice and miss the other; record the run ID from a
+        // client interceptor if a suite ever needs that.
+        return fromSafePromise(async () => {
+          const result = await call;
+          await recordLatestRun(workflowId);
+          return result;
+        }).flatMap((result) => result);
       };
     },
   }) as ContractClient<TContract>;
@@ -210,7 +248,13 @@ export async function testRig<TContract extends ContractDefinition>(
         continue;
       }
 
-      await replayChain(testEnv.client, bundle, workflowId);
+      const replayed = new Set<string>();
+      await replayChain(testEnv.client, bundle, workflowId, described.runId, replayed);
+      // Earlier runs under a reused ID. Each one closed — that is why a later
+      // run could start — so its history is complete.
+      for (const runId of settledRuns.get(workflowId) ?? []) {
+        await replayChain(testEnv.client, bundle, workflowId, runId, replayed);
+      }
     }
   });
 
