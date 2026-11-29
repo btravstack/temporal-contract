@@ -83,6 +83,16 @@ describe("formatIssue", () => {
 });
 
 describe("summarizeIssues", () => {
+  it("elides keys that could be input: non-identifiers and very long ones", () => {
+    expect(
+      summarizeIssues([
+        issue("Expected number", ["scores", "jane@example.com"]),
+        issue("Expected number", ["scores", "x".repeat(65), 0]),
+        issue("Expected number", ["scores", "x".repeat(64)]),
+      ]),
+    ).toBe(`at scores[…]; at scores[…][0]; at scores.${"x".repeat(64)}`);
+  });
+
   it("lists only the issue paths — schema messages (which may embed input values) are dropped", () => {
     expect(
       summarizeIssues([

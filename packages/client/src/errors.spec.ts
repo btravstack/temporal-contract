@@ -93,30 +93,26 @@ describe("validation error message formatting", () => {
     // The formatter is shared from `@temporal-contract/contract`; these pin
     // its rendering as seen through the client's error messages.
 
-    it("bracket-quotes string keys that aren't valid JS identifiers", () => {
+    it("elides string keys that aren't valid JS identifiers", () => {
       const error = new WorkflowValidationError("processOrder", "input", [
         issue("invalid", ["foo.bar"]),
       ]);
-      expect(error.message).toBe(
-        `Validation failed for workflow "processOrder" input: at ["foo.bar"]`,
-      );
+      expect(error.message).toBe(`Validation failed for workflow "processOrder" input: at […]`);
     });
 
-    it("bracket-quotes the empty-string key", () => {
+    it("elides the empty-string key", () => {
       const error = new WorkflowValidationError("processOrder", "input", [issue("invalid", [""])]);
-      expect(error.message).toBe(`Validation failed for workflow "processOrder" input: at [""]`);
+      expect(error.message).toBe(`Validation failed for workflow "processOrder" input: at […]`);
     });
 
-    it('disambiguates the literal string "0" from the numeric index 0', () => {
+    it('still tells the literal string "0" from the numeric index 0', () => {
       const stringKey = new WorkflowValidationError("processOrder", "input", [
         issue("invalid", ["0"]),
       ]);
       const numericKey = new WorkflowValidationError("processOrder", "input", [
         issue("invalid", [0]),
       ]);
-      expect(stringKey.message).toBe(
-        `Validation failed for workflow "processOrder" input: at ["0"]`,
-      );
+      expect(stringKey.message).toBe(`Validation failed for workflow "processOrder" input: at […]`);
       expect(numericKey.message).toBe(
         `Validation failed for workflow "processOrder" input: at [0]`,
       );

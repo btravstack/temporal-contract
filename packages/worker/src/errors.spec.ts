@@ -128,42 +128,31 @@ describe("validation error message formatting", () => {
   });
 
   describe("non-identifier string keys", () => {
-    // Standard Schema paths can carry arbitrary string property keys. Naively
-    // dot-joining produces wrong field names for keys like "foo.bar",
-    // "first name", "" or "0" — bracket-quote them so the path is unambiguous.
+    // A failure message crosses Temporal in plaintext, and for a record
+    // schema a key IS input (`{ "jane@x.com": … }`). Keys that are not plain
+    // identifiers are elided there; the full path stays on `error.issues`.
 
-    it("bracket-quotes keys containing dots", () => {
-      const error = new ActivityInputValidationError("act", [issue("invalid", ["foo.bar"])]);
-      expect(error.message).toBe(`Activity "act" input validation failed: at ["foo.bar"]`);
-    });
+    it.each([["foo.bar"], ["123foo"], [""], ["0"], [`with"quote`], ["jane@example.com"]])(
+      "elides the non-identifier key %j",
+      (key) => {
+        const error = new ActivityInputValidationError("act", [issue("invalid", [key])]);
+        expect(error.message).toBe(`Activity "act" input validation failed: at […]`);
+        expect(error.issues[0]?.path).toEqual([key]);
+      },
+    );
 
-    it("bracket-quotes keys containing whitespace", () => {
+    it("keeps the identifier segments around an elided key", () => {
       const error = new ActivityInputValidationError("act", [
-        issue("expected string", ["user", "first name"]),
+        issue("expected string", ["user", "first name", "value"]),
       ]);
-      expect(error.message).toBe(`Activity "act" input validation failed: at user["first name"]`);
+      expect(error.message).toBe(`Activity "act" input validation failed: at user[…].value`);
     });
 
-    it("bracket-quotes keys starting with a digit", () => {
-      const error = new ActivityInputValidationError("act", [issue("invalid", ["123foo"])]);
-      expect(error.message).toBe(`Activity "act" input validation failed: at ["123foo"]`);
-    });
-
-    it("bracket-quotes the empty-string key", () => {
-      const error = new ActivityInputValidationError("act", [issue("invalid", [""])]);
-      expect(error.message).toBe(`Activity "act" input validation failed: at [""]`);
-    });
-
-    it('disambiguates the literal string key "0" from the numeric index 0', () => {
+    it('still tells the string key "0" from the numeric index 0', () => {
       const stringKey = new ActivityInputValidationError("act", [issue("invalid", ["0"])]);
       const numericKey = new ActivityInputValidationError("act", [issue("invalid", [0])]);
-      expect(stringKey.message).toBe(`Activity "act" input validation failed: at ["0"]`);
+      expect(stringKey.message).toBe(`Activity "act" input validation failed: at […]`);
       expect(numericKey.message).toBe(`Activity "act" input validation failed: at [0]`);
-    });
-
-    it("escapes embedded quotes via JSON.stringify", () => {
-      const error = new ActivityInputValidationError("act", [issue("invalid", [`with"quote`])]);
-      expect(error.message).toBe(`Activity "act" input validation failed: at ["with\\"quote"]`);
     });
   });
 
