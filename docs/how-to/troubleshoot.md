@@ -232,20 +232,21 @@ workflowsPath: workflowsPathFromURL(import.meta.url, `./workflows${extname(impor
 The workflow code took a different path on replay than it did originally.
 Usually one of:
 
-- `Date.now()`, `new Date()`, `Math.random()`, or `crypto.randomUUID()` in
-  workflow code — use `@temporalio/workflow`'s patched `Date`, `uuid4()`, or
-  push the value into an activity;
-- `setTimeout` instead of `sleep()`;
-- reading `process.env` or a module-level mutable;
+- reading `process.env`, `import.meta`, or a module-level mutable — the
+  sandbox does not protect these;
+- consuming `Math.random()` in a different order than before (it is a seeded
+  stream, so the _values_ replay, but only in the same call order);
 - iterating a `Set` or `Map` built from a non-deterministic source;
 - deploying changed workflow logic while old executions are still running.
 
 For the last one, use Temporal's `patched()` / `deprecatePatch()` versioning
 API. See [Workflow determinism](/explanation/workflow-determinism).
 
-### Logs repeat on every replay
+### Workflow logs bypass your logger
 
-`console.log` in workflow code re-fires on replay. Use the replay-safe logger:
+`console.log` in workflow code is silenced during replay, but it writes
+straight to the worker's stdout, past the logger you configured. Use the
+workflow logger, which is routed through the worker's sink:
 
 ```typescript
 import { log } from "@temporalio/workflow";
@@ -339,16 +340,21 @@ activity is presumed dead.
 
 ### A cancelled workflow keeps running
 
-Something is swallowing the cancellation. Re-throw it:
+Something is swallowing the cancellation. Activity and child-workflow calls
+never throw — a cancelled call comes back as `Err(ActivityCancelledError)`, so
+code that folds _every_ `Err` into a fallback lets the workflow complete.
+For a non-critical step, `bestEffort` re-raises cancellation for you:
 
 ```typescript
-import { isCancellation } from "@temporalio/workflow";
+import { bestEffort } from "@temporal-contract/worker/workflow";
 
-catch (error) {
-  if (isCancellation(error)) throw error;
-  log.warn(`non-critical step failed: ${error}`);
-}
+await bestEffort(context.activities.sendNotification(input), (failure) =>
+  log.warn(`non-critical step failed: ${String(failure)}`),
+);
 ```
+
+Anywhere else, re-raise it yourself with `rethrowCancellation` — see
+[Handle cancellation](/how-to/handle-cancellation).
 
 ## Testing
 

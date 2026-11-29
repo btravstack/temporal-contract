@@ -27,7 +27,7 @@ pnpm test:integration        # Run integration tests (requires Docker)
 
 ## Commit Messages
 
-`commitlint.config.js` extends `@commitlint/config-conventional`, enforced by the `commit-msg` lefthook. The 11 allowed types:
+`commitlint.config.js` extends `@btravstack/commitlint` (conventional commits), enforced by the `commit-msg` lefthook. The 11 allowed types:
 
 | Type       | When to use                                                   |
 | ---------- | ------------------------------------------------------------- |

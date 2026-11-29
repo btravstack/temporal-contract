@@ -279,10 +279,11 @@ and reason only); on the client, pass `onRehydrationMiss` to
 and worker:
 
 ```typescript
-const client = await TypedClient.create({
+const typedClient = await TypedClient.create({
   client: temporalClient,
   onRehydrationMiss: (miss) => logger.warn({ miss }, "contract error degraded"),
 }).get();
+const client = typedClient.for(orderContract);
 ```
 
 ## Failure modes

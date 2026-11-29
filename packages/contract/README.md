@@ -7,8 +7,7 @@
 ## Installation
 
 ```bash
-# 8.0 beta — `latest` still resolves 7.x
-pnpm add @temporal-contract/contract@beta
+pnpm add @temporal-contract/contract
 
 # Plus one Standard Schema validator of your choice — zod, valibot, arktype, …
 pnpm add zod

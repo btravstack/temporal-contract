@@ -81,9 +81,28 @@ that the team believed was protecting every payload.
 Dropping the messages and keeping only paths makes the plaintext part of a
 validation failure a function of the _schema_, not the _input_. Bounding it to
 five paths keeps a huge invalid array from producing a huge message.
+
+One exception: a path names the **keys** it walked. For a fixed-shape object
+those are your field names, but for a record keyed by input
+(`z.record(z.string(), ...)`) the key is data — `{ "jane@example.com": ... }`
+fails as `at ["jane@example.com"]`. Do not key records by personal data or
+secrets.
 `formatIssue`, which renders path **and** message, is still exported for
 in-process diagnostics — don't use it to build text that crosses a Temporal
 boundary.
+
+## Validation is not sanitization
+
+Each side validates on send but transmits the **original** value; the receiver
+parses it (see [Validation boundaries](/explanation/validation-boundaries)).
+A schema that _strips_ unknown keys on parse — Zod's default `z.object` — does
+not strip them from the wire: an activity that returns a whole database row
+against `z.object({ id, email })` validates, and the row's `passwordHash` is
+written to history with it.
+
+A schema is a check, not a filter. Build the value you mean to send — pick the
+fields — or use a strict schema (`z.strictObject`) so an extra field fails
+instead of travelling.
 
 ## Identifiers are plaintext
 

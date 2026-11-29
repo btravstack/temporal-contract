@@ -18,7 +18,7 @@ export const processOrder = defineWorkflow({
   // Search attributes are this doc's topic, but `startPolicy` is required on
   // every workflow. `retry-if-failed` is the right mode for this shape — an
   // order that charged a customer must not be re-runnable after a Completed
-  // run. See "Declare idempotency" in define-a-contract.md.
+  // run. See "Declare a start policy" in define-a-contract.md.
   startPolicy: "retry-if-failed",
   searchAttributes: {
     customerId: defineSearchAttribute({ kind: "KEYWORD" }),

@@ -823,8 +823,10 @@ Inspect with `isDefect()` / `match({ defect })` / `recoverDefect`, or use
 shutdown; a worker that fails while running surfaces as a defect (a
 `TechnicalError` cause), and the underlying promise never rejects. `shutdown()`
 initiates a graceful drain and returns `Result<void, never>`: calling it on a
-worker that is not running is a defect with a `TechnicalError` cause, not a
-throw (`.get()` rethrows it). Everything else Temporal offers — `runUntil`,
+worker that is not running (never started, or already stopped) is a defect
+with a `TechnicalError` cause, not a throw (`.get()` rethrows it). Calling it
+again while the drain is under way is an `Ok` no-op, so it is safe in a signal
+handler that can fire twice. Everything else Temporal offers — `runUntil`,
 `getState`, tuning introspection — lives on the `raw` escape hatch.
 
 ### `workflowsPathFromURL(baseURL, relativePath)`
@@ -834,8 +836,9 @@ function workflowsPathFromURL(baseURL: string, relativePath: string): string;
 ```
 
 ESM-safe path resolution — the equivalent of `require.resolve` for
-`workflowsPath`. Include the extension, and write `.js` even for TypeScript
-sources.
+`workflowsPath`. Include the extension of the file that exists on disk — `.js`
+from a build, `.ts` when running TypeScript source directly (`tsx`, Vitest);
+`` `./workflows${extname(import.meta.url)}` `` covers both.
 
 ```typescript
 workflowsPath: workflowsPathFromURL(import.meta.url, "./workflows.js");

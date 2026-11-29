@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest published release line (currently `8.0.0-beta.x` on the `beta` dist-tag, and `7.x` on `latest`) receives security fixes.
+Only the latest published release line (currently `8.x`, on the `latest` dist-tag) receives security fixes.
 
 ## Reporting a vulnerability
 

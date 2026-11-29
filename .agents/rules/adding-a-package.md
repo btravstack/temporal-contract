@@ -41,7 +41,7 @@ Inherits the strict-mode + `noUncheckedIndexedAccess` + `exactOptionalPropertyTy
 
 ## 4. `vitest.config.ts` (if you have tests)
 
-Copy `packages/worker/vitest.config.ts:1-29` shape:
+Copy the `projects` shape of `packages/worker/vitest.config.ts`:
 
 ```typescript
 import { defineConfig } from "vitest/config";
@@ -105,7 +105,7 @@ pnpm --filter @temporal-contract/<name> typecheck
 pnpm --filter @temporal-contract/<name> test
 ```
 
-Then run them from the root once to confirm Turbo's `dependsOn: ["^build"]` graph still resolves (`turbo.json:11-15`).
+Then run them from the root once to confirm Turbo's `dependsOn: ["^build"]` graph still resolves (see the `build` task in `turbo.json`).
 
 ## 8. Changeset
 
