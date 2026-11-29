@@ -163,6 +163,34 @@ describe("workflowSaga", () => {
     expect(undone).toEqual([]);
   });
 
+  it("keeps unwinding when a compensation runs another saga off the same root", async () => {
+    // GIVEN a compensation that itself runs a saga built from the same root
+    const undone: string[] = [];
+    const root = workflowSaga();
+    const saga = root
+      .step(
+        () => OkAsync("reservation"),
+        () => {
+          undone.push("release");
+          return OkAsync();
+        },
+      )
+      .step(
+        () => OkAsync("charge"),
+        () => {
+          undone.push("refund");
+          return root.step(() => OkAsync("audit")).run();
+        },
+      )
+      .step(() => ErrAsync(outOfStock()));
+
+    // WHEN the last step fails
+    await saga.run();
+
+    // THEN the nested run does not make the outer unwind forget why it started
+    expect(undone).toEqual(["refund", "release"]);
+  });
+
   it("does not carry a failure over from an earlier run of the same builder", async () => {
     // GIVEN one builder, whose last step first says no, then throws
     const undone: string[] = [];
