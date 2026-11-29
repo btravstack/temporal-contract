@@ -80,6 +80,13 @@ export type WorkflowSagaBuilder<T, E> = {
  *
  * Cancellation is the one case a caller may opt back in to.
  */
+type FailureCell = { failure: unknown };
+// The steps are stored type-erased: each one's types are checked where it is
+// added, and `run()` restores the builder's own `T` and `E`.
+// oxlint-disable-next-line unthrown/no-ambiguous-error-type -- type-erased storage, see above
+type ErasedSaga = SagaAsyncBuilder<unknown, unknown>;
+type AddStep = (inner: ErasedSaga, cell: FailureCell) => ErasedSaga;
+
 const compensates = (error: unknown, onCancellation: boolean): boolean =>
   isContractError(error) ||
   (onCancellation &&
@@ -138,35 +145,44 @@ const loudly = <U, E3>(undo: () => Produced<U, E3>): AsyncResult<void, never> =>
 export function workflowSaga(options?: WorkflowSagaOptions): WorkflowSagaBuilder<undefined, never> {
   const onCancellation = options?.compensateOnCancellation ?? false;
 
-  // The failure of the step that just failed, which is the one the unwind is
-  // reacting to. Local to this saga, so a replay rebuilds it from the same
-  // steps in the same order.
-  let failure: unknown = undefined;
-
-  const wrap = <T, E>(inner: SagaAsyncBuilder<T, E>): WorkflowSagaBuilder<T, E> => ({
+  // A builder is a list of steps. The unthrown saga is only assembled in
+  // `run()`, around a failure cell that belongs to that run: the failure of
+  // the step that just failed, which is the one the unwind is reacting to.
+  //
+  // One cell shared by every builder off this root let another run — a
+  // sibling builder running concurrently, or a saga run from inside a
+  // compensation — overwrite the failure an unwind was still reading, which
+  // silently skipped that unwind's remaining undos.
+  const wrap = <T, E>(steps: readonly AddStep[]): WorkflowSagaBuilder<T, E> => ({
     step: <T2, E2, U = unknown, E3 = unknown>(
       run: () => Produced<T2, E2>,
       undo?: (value: T2) => Produced<U, E3>,
     ) =>
-      wrap(
-        inner.step(
-          () => {
-            // Forget the previous step's — or a previous run's — failure
-            // first: a step that throws never reaches `tapFailure`, and must
-            // not be judged by a failure that is not its own.
-            failure = undefined;
-            return run().tapFailure((f) => {
-              failure = f.isErr() ? f.error : f.cause;
-            });
-          },
-          undo === undefined
-            ? undefined
-            : (value: T2) =>
-                compensates(failure, onCancellation) ? loudly(() => undo(value)) : OkAsync(),
-        ),
-      ),
-    run: () => inner.run(),
+      wrap<T2, E | E2>([
+        ...steps,
+        (inner, cell) =>
+          inner.step(
+            () => {
+              // Forget the previous step's failure first: a step that throws
+              // never reaches `tapFailure`, and must not be judged by a
+              // failure that is not its own.
+              cell.failure = undefined;
+              return run().tapFailure((f) => {
+                cell.failure = f.isErr() ? f.error : f.cause;
+              });
+            },
+            undo === undefined
+              ? undefined
+              : (value: T2) =>
+                  compensates(cell.failure, onCancellation) ? loudly(() => undo(value)) : OkAsync(),
+          ),
+      ]),
+    run: () => {
+      const cell: FailureCell = { failure: undefined };
+      const saga = steps.reduce<ErasedSaga>((inner, add) => add(inner, cell), SagaAsync());
+      return saga.run() as AsyncResult<T, E>;
+    },
   });
 
-  return wrap(SagaAsync());
+  return wrap([]);
 }
