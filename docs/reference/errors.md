@@ -219,7 +219,7 @@ carries `workflowId` and the original Temporal failure as `cause`.
 | ------------------------- | ------------------------------------ | ----------------------------------------------------------- |
 | `WorkflowCancelledError`  | The execution ended `Cancelled`      | `CancelledFailure`                                          |
 | `WorkflowTerminatedError` | The execution was terminated         | `TerminatedFailure` — its `message` is the terminate reason |
-| `WorkflowTimeoutError`    | The execution or run timeout elapsed | `TimeoutFailure` — its `timeoutType` names which one        |
+| `WorkflowTimeoutError`    | The execution or run timeout elapsed | `TimeoutFailure` — it does not say which of the two         |
 
 From `executeWorkflow` and `handle.result()`. Give cancellation its own
 matcher arm: a handler that maps every `err` to "failed" reports a deliberate

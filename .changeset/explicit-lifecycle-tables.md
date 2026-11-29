@@ -28,9 +28,11 @@ Make lifecycle handling explicit, and fix the bugs the implicit versions hid.
   a defect, so the documented `process.on("SIGTERM", () => worker.shutdown().get())`
   recipe crashed the process mid-drain. It is now an `Ok` no-op. Shutting down
   a worker that never ran, or already stopped, is still a defect.
-- `workflowSaga`: a builder that is run more than once no longer judges a step
-  that throws by the failure of an earlier run, which could run compensations
-  for a defect.
+- `workflowSaga`: each `run()` now tracks its own failure. A builder run more
+  than once no longer judges a step that throws by an earlier run's failure
+  (which could compensate for a defect), and a sibling builder off the same
+  root — run concurrently, or from inside a compensation — can no longer make
+  an unwind skip its remaining undos.
 - `executeChildWorkflow`: an output schema that throws on a child that
   succeeded is now a defect, as it already was for
   `startChildWorkflow().result()`. It used to come back as
@@ -64,5 +66,7 @@ Make lifecycle handling explicit, and fix the bugs the implicit versions hid.
   shared connection.
 - `testRig` replays every run of a workflow ID a test starts more than once. It
   used to replay only the latest run and its continue-as-new chain, so an
-  earlier run under a reused ID was never replayed. A test that reuses an ID
-  may now fail on a replay it was silently skipping.
+  earlier run under a reused ID was never replayed — including closed runs
+  under an ID whose latest run is allowlisted as unfinished. A test that reuses
+  an ID may now fail on a replay it was silently skipping, and a run lookup
+  that fails for any reason other than "not found" fails the test.

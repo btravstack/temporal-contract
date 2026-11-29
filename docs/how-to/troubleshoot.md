@@ -232,8 +232,8 @@ workflowsPath: workflowsPathFromURL(import.meta.url, `./workflows${extname(impor
 The workflow code took a different path on replay than it did originally.
 Usually one of:
 
-- reading `process.env`, `import.meta`, or a module-level mutable — the
-  sandbox does not protect these;
+- reading `import.meta` or a module-level mutable — the sandbox does not
+  protect these;
 - consuming `Math.random()` in a different order than before (it is a seeded
   stream, so the _values_ replay, but only in the same call order);
 - iterating a `Set` or `Map` built from a non-deterministic source;
@@ -341,8 +341,10 @@ activity is presumed dead.
 ### A cancelled workflow keeps running
 
 Something is swallowing the cancellation. Activity and child-workflow calls
-never throw — a cancelled call comes back as `Err(ActivityCancelledError)`, so
-code that folds _every_ `Err` into a fallback lets the workflow complete.
+never throw — a cancelled activity call comes back as
+`Err(ActivityCancelledError)` and a cancelled child-workflow call as
+`Err(ChildWorkflowCancelledError)`, so code that folds _every_ `Err` into a
+fallback lets the workflow complete.
 For a non-critical step, `bestEffort` re-raises cancellation for you:
 
 ```typescript
