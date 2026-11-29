@@ -20,6 +20,7 @@ import {
   type ScheduleAlreadyExistsError,
   type ScheduleNotFoundError,
   WorkflowValidationError,
+  RuntimeClientError,
 } from "./errors.js";
 import {
   call,
@@ -323,6 +324,22 @@ function wrapScheduleHandle(
             workflowType,
             Object.fromEntries(pairs.map(({ key, value }) => [key.name, value])),
           );
+          // The check above goes by VALUE; an updater hands over ready-made
+          // keys, so a TEXT key carrying a string would pass for an attribute
+          // declared KEYWORD and be indexed under the wrong type.
+          for (const { key } of pairs) {
+            const kind = definition.searchAttributes?.[key.name]?.kind;
+            if (kind !== undefined && kind !== key.type) {
+              // oxlint-disable-next-line unthrown/no-throw -- defect-channel routing: as the kind mismatch above; this throw inside flatMap becomes a defect
+              throw new RuntimeClientError(
+                "searchAttributes",
+                new Error(
+                  `Search attribute "${key.name}" on workflow "${workflowType}" is declared ` +
+                    `${kind}, but the key is typed ${key.type}.`,
+                ),
+              );
+            }
+          }
           // …and the args against the input schema; the ORIGINAL args are
           // persisted (the worker parses each run's input on receive).
           return parseWithSchema(

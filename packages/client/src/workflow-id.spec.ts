@@ -33,6 +33,13 @@ const derivedContract = defineContract({
       workflowId: ({ orderId }) => `order-${orderId}`,
       startPolicy: "once-per-id",
     }),
+    // A buggy derivation: an empty ID must never reach Temporal.
+    blankId: defineWorkflow({
+      input: z.object({ orderId: z.string() }),
+      output: z.object({ ok: z.boolean() }),
+      workflowId: () => "",
+      startPolicy: "once-per-id",
+    }),
     // Declares no derivation: the caller still supplies the ID.
     auditSweep: defineWorkflow({
       input: z.object({ day: z.string() }),
@@ -197,6 +204,17 @@ describe("workflowIdFor", () => {
 
     expect(workflowId).toBeErr();
     expect(workflowId.isErr() && workflowId.error).toBeInstanceOf(WorkflowValidationError);
+  });
+
+  it("is a defect when the derivation returns an empty ID, and nothing is started", async () => {
+    const { raw, start } = makeClient();
+    const orders = await bind(raw);
+
+    const started = await orders.startWorkflow("blankId", { args: { orderId: "ORD-1" } });
+
+    expect(started).toBeDefect();
+    expect(started.isDefect() && started.cause).toBeInstanceOf(TechnicalError);
+    expect(start).not.toHaveBeenCalled();
   });
 
   it("is a defect for a workflow that does not derive its ID", async () => {
