@@ -28,11 +28,50 @@ const APPROVAL_THRESHOLD = 100;
 const APPROVAL_TIMEOUT = "5 minutes";
 
 /**
+ * The order lifecycle as a table: every status, and the statuses it may move
+ * to. `satisfies Record<OrderStatus, …>` makes a status added to the contract
+ * a compile error here until its transitions are written down.
+ *
+ * | From                  | To                    | When                                   |
+ * | --------------------- | --------------------- | -------------------------------------- |
+ * | `awaiting_approval`   | `processing_payment`  | `approveOrder` signal                  |
+ * | `awaiting_approval`   | `cancelled`           | `cancelRequested` signal               |
+ * | `awaiting_approval`   | `failed`              | approval timed out                     |
+ * | `processing_payment`  | `reserving_inventory` | payment taken                          |
+ * | `processing_payment`  | `cancelled`           | cancel arrived before payment started  |
+ * | `processing_payment`  | `failed`              | payment declined or unavailable        |
+ * | `reserving_inventory` | `creating_shipment`   | stock reserved                         |
+ * | `reserving_inventory` | `failed`              | out of stock or unavailable (refunded) |
+ * | `creating_shipment`   | `completed`           | shipment created                       |
+ *
+ * A module-level *constant* is replay-safe; the machine's only mutable state
+ * is the `status` local inside the workflow function. A run that ends by
+ * throwing (cancellation, a failed refund, a failed shipment) keeps the
+ * status of the step it died in — the execution's own status says how it
+ * ended.
+ */
+const ORDER_TRANSITIONS = {
+  awaiting_approval: ["processing_payment", "cancelled", "failed"],
+  // Low-value orders start here, so a cancel that arrived with the start
+  // (`signalWithStart`) is still honored before payment begins.
+  processing_payment: ["reserving_inventory", "cancelled", "failed"],
+  reserving_inventory: ["creating_shipment", "failed"],
+  creating_shipment: ["completed"],
+  completed: [],
+  failed: [],
+  cancelled: [],
+} as const satisfies Record<OrderStatus, readonly OrderStatus[]>;
+
+/**
  * Process Order Workflow Implementation
  *
+ * - The order's lifecycle is an explicit state machine: `ORDER_TRANSITIONS`
+ *   above is the whole of it, and `moveTo` is the only place `status`
+ *   changes.
  * - Signal/query handlers are registered up front via `context.handleSignal`
  *   / `context.handleQuery`, closing over plain workflow-local state — the
- *   deterministic way to expose interactive state.
+ *   deterministic way to expose interactive state. A signal the current
+ *   status has no use for is ignored with a warning.
  * - Activities use unthrown's `AsyncResult` in their implementation
  *   (domain + infrastructure). `processPayment` declares a contract error,
  *   so its workflow-side call returns an `AsyncResult` whose error channel
@@ -81,8 +120,27 @@ export const processOrder = declareWorkflow({
     let approvedBy: string | undefined;
     let cancelRequested = false;
 
+    const canMoveTo = (next: OrderStatus): boolean =>
+      (ORDER_TRANSITIONS[status] as readonly OrderStatus[]).includes(next);
+
+    // The only place `status` changes. A move the table does not list is a
+    // bug in this workflow, not a business outcome, so it throws a plain
+    // error: Temporal fails the Workflow Task and retries it until a fixed
+    // build is deployed, instead of recording a wrong status.
+    const moveTo = (next: OrderStatus): void => {
+      if (!canMoveTo(next)) {
+        // oxlint-disable-next-line unthrown/no-throw -- workflow bug, not a modeled outcome: an illegal transition must surface as a Workflow Task failure
+        throw new Error(`Illegal order transition: ${status} -> ${next}`);
+      }
+      status = next;
+    };
+
     // Payload-carrying signal — the handler receives the schema-parsed input.
     context.handleSignal("approveOrder", (approval) => {
+      if (status !== "awaiting_approval") {
+        log.warn(`Ignoring approval for order ${order.orderId}: it is already ${status}`);
+        return;
+      }
       approvedBy = approval.approvedBy;
       log.info(
         `Order ${order.orderId} approved by ${approval.approvedBy}` +
@@ -91,7 +149,13 @@ export const processOrder = declareWorkflow({
     });
 
     // Payload-less signal (`defineSignal()` in the contract) — no arguments.
+    // Honored at the gate below, before payment starts; once the charge is
+    // in flight this example lets the order run to its end.
     context.handleSignal("cancelRequested", () => {
+      if (!canMoveTo("cancelled")) {
+        log.warn(`Ignoring cancellation for order ${order.orderId}: it is already ${status}`);
+        return;
+      }
       cancelRequested = true;
       log.info(`Cancellation requested for order ${order.orderId}`);
     });
@@ -120,7 +184,7 @@ export const processOrder = declareWorkflow({
       );
 
       if (!decided) {
-        status = "failed";
+        moveTo("failed");
         log.error(`Order ${order.orderId} approval timed out`);
         return {
           orderId: order.orderId,
@@ -132,7 +196,7 @@ export const processOrder = declareWorkflow({
     }
 
     if (cancelRequested) {
-      status = "cancelled";
+      moveTo("cancelled");
       log.info(`Order ${order.orderId} cancelled before payment`);
       return {
         orderId: order.orderId,
@@ -145,7 +209,8 @@ export const processOrder = declareWorkflow({
     // ------------------------------------------------------------------
     // Step 2: process payment (activity with a declared contract error)
     // ------------------------------------------------------------------
-    status = "processing_payment";
+    // Approved — or it never needed approval and started here.
+    if (status === "awaiting_approval") moveTo("processing_payment");
     log.info(`Processing payment of $${order.totalAmount}`);
 
     // `processPayment` declares `errors` in the contract, so the call returns
@@ -167,7 +232,7 @@ export const processOrder = declareWorkflow({
             // pattern narrows the shared-`_tag` `ContractError` union by
             // `errorName`, typing `failure.data` as `{ reason: string }`.
             .with({ errorName: "PaymentDeclined" }, async (failure) => {
-              status = "failed";
+              moveTo("failed");
               log.error(`Payment declined for order ${order.orderId}: ${failure.data.reason}`);
 
               // Best-effort: the declined-payment outcome below is what
@@ -201,7 +266,7 @@ export const processOrder = declareWorkflow({
             // Undeclared activity failure (retries exhausted, timeout):
             // surface a failed order result.
             .with(P.tag(ACTIVITY_ERROR_TAG), (failure) => {
-              status = "failed";
+              moveTo("failed");
               log.error(`Payment activity failed for order ${order.orderId}: ${failure.message}`);
               return {
                 kind: "aborted" as const,
@@ -234,7 +299,7 @@ export const processOrder = declareWorkflow({
     // ------------------------------------------------------------------
     // Step 3: reserve inventory (rollback payment on failure)
     // ------------------------------------------------------------------
-    status = "reserving_inventory";
+    moveTo("reserving_inventory");
     log.info("Reserving inventory");
 
     // `reserveInventory` declares no contract errors, but every activity call
@@ -267,7 +332,7 @@ export const processOrder = declareWorkflow({
     });
 
     if (!inventoryOutcome.reserved) {
-      status = "failed";
+      moveTo("failed");
       // `unavailable` is only `true` on the technical-failure arm above — a
       // business decline (no stock) reports the activity's own `Ok` value,
       // which carries `unavailable: false`.
@@ -323,7 +388,7 @@ export const processOrder = declareWorkflow({
     // ------------------------------------------------------------------
     // Step 4: create shipment
     // ------------------------------------------------------------------
-    status = "creating_shipment";
+    moveTo("creating_shipment");
     log.info("Creating shipment");
 
     // No rollback path exists for a failed shipment creation (unlike
@@ -354,7 +419,7 @@ export const processOrder = declareWorkflow({
     );
 
     // Success!
-    status = "completed";
+    moveTo("completed");
     log.info(`Order ${order.orderId} processed successfully`);
 
     return {
