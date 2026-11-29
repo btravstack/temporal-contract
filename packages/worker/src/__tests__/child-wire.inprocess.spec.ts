@@ -166,6 +166,34 @@ describe("child-workflow boundary — wire format against a real server", () => 
     expect(result.n).toBe(42);
   });
 
+  it.for(["execute-drift", "start-drift"] as const)(
+    "%s: a throwing output schema on a successful child is a defect, not a child failure",
+    async (mode, { testEnv }) => {
+      const contract = childWireContract;
+      const bundle = await bundleFor(fixturePath(import.meta.url, "child-wire.workflows"));
+
+      const { worker, client } = await testRig(testEnv, { contract, bundle });
+
+      const result = await worker.raw.runUntil(async () => {
+        const handle = await client
+          .startWorkflow("parentChild", {
+            workflowId: `child-wire-${mode}`,
+            args: { mode, label: "x" },
+            workflowExecutionTimeout: WORKFLOW_EXECUTION_TIMEOUT,
+          })
+          .getOrThrow();
+
+        return handle.result().getOrThrow();
+      });
+
+      // The child itself completed; only the parent's own parse threw.
+      // `executeChildWorkflow` used to report this as
+      // `err:@temporal-contract/ChildWorkflowError` while
+      // `startChildWorkflow().result()` called it a defect.
+      expect(result.status).toBe("defect:output schema blew up");
+    },
+  );
+
   it("startChildWorkflow: single-parse across the child boundary, and firstExecutionRunId is the child's REAL run id", async ({
     testEnv,
   }) => {

@@ -1,7 +1,7 @@
 import { condition } from "@temporalio/workflow";
 
 import { declareWorkflow } from "../workflow.js";
-import { childWireContract } from "./child-wire.contract.js";
+import { childWireContract, childWireDriftContract } from "./child-wire.contract.js";
 
 /**
  * Folds a defect's cause into a returned status string instead of rethrowing
@@ -40,6 +40,29 @@ export const parentChild = declareWorkflow({
   contract: childWireContract,
   implementation: async (context, args) => {
     const childWorkflowId = `${context.info.workflowId}-child`;
+
+    // The drift modes read the same real child through a contract whose
+    // output schema throws: both entry points must call that a defect.
+    if (args.mode === "execute-drift") {
+      const result = await context.executeChildWorkflow(childWireDriftContract, "child", {
+        workflowId: childWorkflowId,
+        args: { label: args.label },
+        parentClosePolicy: "TERMINATE",
+      });
+      if (result.isDefect()) return { status: describeDefect(result.cause) };
+      return { status: result.isErr() ? `err:${result.error._tag}` : "ok" };
+    }
+    if (args.mode === "start-drift") {
+      const handleResult = await context.startChildWorkflow(childWireDriftContract, "child", {
+        workflowId: childWorkflowId,
+        args: { label: args.label },
+        parentClosePolicy: "TERMINATE",
+      });
+      if (!handleResult.isOk()) return { status: "start-failed" };
+      const result = await handleResult.value.result();
+      if (result.isDefect()) return { status: describeDefect(result.cause) };
+      return { status: result.isErr() ? `err:${result.error._tag}` : "ok" };
+    }
 
     if (args.mode === "execute") {
       const result = await context.executeChildWorkflow(childWireContract, "child", {

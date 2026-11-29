@@ -73,7 +73,10 @@ export const childWireContract = defineContract({
      * child execution (not a stubbed handle).
      */
     parentChild: defineWorkflow({
-      input: z.object({ mode: z.enum(["execute", "start"]), label: z.string() }),
+      input: z.object({
+        mode: z.enum(["execute", "start", "execute-drift", "start-drift"]),
+        label: z.string(),
+      }),
       output: z.object({
         status: z.string(),
         label: z.string().optional(),
@@ -117,6 +120,26 @@ export const childWireContract = defineContract({
         sendError: z.string().nullable(),
         noteText: z.string().nullable(),
         childWorkflowId: z.string().optional(),
+      }),
+      startPolicy: "allow-duplicate",
+    }),
+  },
+});
+
+/**
+ * `child` as a parent deployed against a DIFFERENT version of the contract
+ * sees it: same queue, same workflow name, but an output schema that throws.
+ * The real child (registered from `childWireContract`) completes normally, so
+ * the throw can only come from the parent's own receive-side parse — schema
+ * drift between two deployments, the one way the two sides disagree.
+ */
+export const childWireDriftContract = defineContract({
+  taskQueue: "child-wire-tests",
+  workflows: {
+    child: defineWorkflow({
+      input: z.object({ label: z.string() }),
+      output: z.unknown().transform(() => {
+        throw new Error("output schema blew up");
       }),
       startPolicy: "allow-duplicate",
     }),
