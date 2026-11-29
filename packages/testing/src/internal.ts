@@ -3,31 +3,64 @@
  * package entry point: the entries import from here, and the unit specs
  * import from here directly, so none of it leaks into the public surface.
  */
+import type { WorkflowExecutionStatusName } from "@temporalio/client";
+import type { State } from "@temporalio/worker";
 import { inject } from "vitest";
 
-/** Statuses whose history is complete and therefore replayable. */
-const TERMINAL_STATUSES = new Set([
-  "COMPLETED",
-  "FAILED",
-  "CANCELLED",
-  "TERMINATED",
-  "TIMED_OUT",
-  // The run ended; the next run is a separate execution with its own history.
-  "CONTINUED_AS_NEW",
-]);
+/**
+ * Whether each workflow-execution status names a finished run — one whose
+ * history is complete and therefore safe to fetch and replay. Keyed by
+ * Temporal's own status union, so a status a future SDK adds (as `PAUSED`
+ * was) is a compile error here until someone decides which side it is on.
+ *
+ * An unscoped `handle.describe()` (no `runId`) always resolves to the
+ * *latest* run in a chain, so in practice it never itself reports
+ * `CONTINUED_AS_NEW` — that status only shows up when a caller describes a
+ * specific older run. It is `true` anyway because it genuinely is a
+ * finished, replayable state for whichever run it is read from: the next
+ * run is a separate execution with its own history.
+ */
+const IS_TERMINAL: Record<WorkflowExecutionStatusName, boolean> = {
+  COMPLETED: true,
+  FAILED: true,
+  CANCELLED: true,
+  TERMINATED: true,
+  TIMED_OUT: true,
+  CONTINUED_AS_NEW: true,
+  RUNNING: false,
+  PAUSED: false,
+  UNSPECIFIED: false,
+  UNKNOWN: false,
+};
+
+/** Whether a workflow-execution status names a finished, replayable run. */
+export function isTerminalStatus(name: WorkflowExecutionStatusName): boolean {
+  return IS_TERMINAL[name];
+}
 
 /**
- * Whether a workflow-execution status names a finished run, and is therefore
- * safe to fetch and replay. An unscoped `handle.describe()` (no `runId`)
- * always resolves to the *latest* run in a chain, so in practice it can
- * never itself report `CONTINUED_AS_NEW` — that status only ever shows up if
- * a caller describes a specific older run directly. It's kept in the set
- * anyway because it genuinely is a finished, replayable state for whichever
- * run it's read from.
+ * What it takes to make a worker let go of its connection, from each state
+ * of Temporal's worker lifecycle (`INITIALIZED → RUNNING → STOPPING →
+ * DRAINING → DRAINED → STOPPED`, or `FAILED`). Keyed by Temporal's own
+ * `State`, so a state a future SDK adds is a compile error here.
+ *
+ * - `run-then-stop` — the worker never ran. `runUntil` on an
+ *   already-resolved promise starts and immediately stops it, which is the
+ *   only way to release the reference from this state.
+ * - `shutdown` — it is running and nobody stopped it. `shutdown()` only
+ *   *starts* the stop.
+ * - `wait` — a stop is already under way.
+ * - `released` — a final state; the connection is free.
  */
-export function isTerminalStatus(name: string): boolean {
-  return TERMINAL_STATUSES.has(name);
-}
+export const RELEASE_FROM = {
+  INITIALIZED: "run-then-stop",
+  RUNNING: "shutdown",
+  STOPPING: "wait",
+  DRAINING: "wait",
+  DRAINED: "wait",
+  STOPPED: "released",
+  FAILED: "released",
+} as const satisfies Record<State, "run-then-stop" | "shutdown" | "wait" | "released">;
 
 /**
  * Look up the caller-supplied `replaySkipAllowlist` reason for a

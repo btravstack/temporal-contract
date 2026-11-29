@@ -10,7 +10,7 @@ import {
 
 describe("isTerminalStatus", () => {
   it("treats every finished status as terminal", () => {
-    for (const name of ["COMPLETED", "FAILED", "CANCELLED", "TERMINATED", "TIMED_OUT"]) {
+    for (const name of ["COMPLETED", "FAILED", "CANCELLED", "TERMINATED", "TIMED_OUT"] as const) {
       expect(isTerminalStatus(name)).toBe(true);
     }
   });
@@ -20,7 +20,7 @@ describe("isTerminalStatus", () => {
   });
 
   it("treats unfinished statuses as non-terminal", () => {
-    for (const name of ["RUNNING", "PAUSED", "UNSPECIFIED", "UNKNOWN"]) {
+    for (const name of ["RUNNING", "PAUSED", "UNSPECIFIED", "UNKNOWN"] as const) {
       expect(isTerminalStatus(name)).toBe(false);
     }
   });
