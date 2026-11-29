@@ -5,10 +5,6 @@
 // to /temporal-contract/beta/reference/errors, same tab, search + hash
 // included. A page missing from the target version lands on its 404 (which
 // carries the nav to recover) — versions legitimately differ in page sets.
-//
-// The deploy workflow appends this same logic to a legacy stable tag's theme
-// (see .github/scripts/inject-docs-version-nav.ts), so keep it dependency-free
-// and self-contained.
 
 const VERSION_ROOT = /^https:\/\/btravstack\.github\.io(\/temporal-contract\/(?:beta\/)?)$/;
 

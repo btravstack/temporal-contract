@@ -26,6 +26,5 @@
     "docs": {
       "ignoreDependencies": ["@btravstack/tsconfig"]
     }
-  },
-  "ignore": [".github/scripts/**"]
+  }
 }
