@@ -150,10 +150,15 @@ export function workflowSaga(options?: WorkflowSagaOptions): WorkflowSagaBuilder
     ) =>
       wrap(
         inner.step(
-          () =>
-            run().tapFailure((f) => {
+          () => {
+            // Forget the previous step's — or a previous run's — failure
+            // first: a step that throws never reaches `tapFailure`, and must
+            // not be judged by a failure that is not its own.
+            failure = undefined;
+            return run().tapFailure((f) => {
               failure = f.isErr() ? f.error : f.cause;
-            }),
+            });
+          },
           undo === undefined
             ? undefined
             : (value: T2) =>
