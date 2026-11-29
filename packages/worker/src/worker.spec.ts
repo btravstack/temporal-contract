@@ -8,8 +8,7 @@ import { workflowsPathFromURL } from "./worker.js";
  * (option mapping, registration-check outcomes, run/shutdown lifecycle) is
  * only provable by asserting a real effect against Temporal, so it lives in
  * `__tests__/registration.inprocess.spec.ts` and the other
- * `*.inprocess.spec.ts` suites instead — see
- * `packages/testing/src/no-sdk-mocks.spec.ts`.
+ * `*.inprocess.spec.ts` suites instead: this repo does not mock the SDK.
  */
 describe("workflowsPathFromURL", () => {
   it("should resolve a relative .js path against the base URL", () => {

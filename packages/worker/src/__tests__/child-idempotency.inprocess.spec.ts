@@ -19,9 +19,7 @@ import { childIdempotencyContract } from "./child-idempotency.contract.js";
  * This replaces an earlier version of this coverage that lived in
  * `child-workflow.spec.ts` and mocked `@temporalio/workflow`'s
  * `startChild`/`executeChild` to assert the ARGS SHAPE they were called
- * with. That tripped the workspace's `no-sdk-mocks` guard
- * (`packages/testing/src/no-sdk-mocks.spec.ts`), whose allowlist "may only
- * ever shrink" — the default answer for an SDK mock is to move the test
+ * with. This repo does not mock the SDK — the default answer is to move the test
  * here and assert the EFFECT instead, exactly as
  * `idempotency.inprocess.spec.ts` already does for the top-level client
  * paths and `child-wire.inprocess.spec.ts` does for the child-workflow wire
