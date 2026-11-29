@@ -24,6 +24,14 @@ describe("hasPerAttemptBound", () => {
   it("rejects an empty options bag", () => {
     expect(hasPerAttemptBound({})).toBe(false);
   });
+
+  it.each([0, "0", "0s", "0 ms", "0.0 minutes"])(
+    "rejects the zero timeout %j — Temporal reads it as not set",
+    (zero) => {
+      expect(hasPerAttemptBound({ startToCloseTimeout: zero })).toBe(false);
+      expect(hasPerAttemptBound({ scheduleToCloseTimeout: zero })).toBe(false);
+    },
+  );
 });
 
 describe("hasTotalBound", () => {
@@ -33,6 +41,10 @@ describe("hasTotalBound", () => {
 
   it("accepts a finite positive integer maximumAttempts", () => {
     expect(hasTotalBound({ startToCloseTimeout: "1m", retry: { maximumAttempts: 3 } })).toBe(true);
+  });
+
+  it.each([0, "0s"])("rejects a zero scheduleToCloseTimeout (%j)", (zero) => {
+    expect(hasTotalBound({ startToCloseTimeout: "1m", scheduleToCloseTimeout: zero })).toBe(false);
   });
 
   it("rejects startToCloseTimeout alone — it bounds one attempt, not the sequence", () => {

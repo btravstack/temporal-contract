@@ -30,11 +30,21 @@ export type BoundedOptions = {
 export type BoundKind = "per-attempt" | "total";
 
 /**
+ * True when a timeout slot actually caps something. Temporal reads a zero
+ * duration as "not set", so `0` — or an `ms` string for zero (`"0s"`; the
+ * grammar always leads with the number) — is as absent as `undefined`.
+ */
+function isSet(timeout: unknown): boolean {
+  if (timeout === undefined || timeout === 0) return false;
+  return !(typeof timeout === "string" && Number.parseFloat(timeout) === 0);
+}
+
+/**
  * True when the options cap a single attempt. `scheduleToCloseTimeout` counts:
  * it caps the whole sequence, so it necessarily caps one attempt.
  */
 export function hasPerAttemptBound(options: BoundedOptions): boolean {
-  return options.startToCloseTimeout !== undefined || options.scheduleToCloseTimeout !== undefined;
+  return isSet(options.startToCloseTimeout) || isSet(options.scheduleToCloseTimeout);
 }
 
 /**
@@ -48,7 +58,7 @@ export function hasPerAttemptBound(options: BoundedOptions): boolean {
  * value still reaches Temporal's own validation.
  */
 export function hasTotalBound(options: BoundedOptions): boolean {
-  if (options.scheduleToCloseTimeout !== undefined) return true;
+  if (isSet(options.scheduleToCloseTimeout)) return true;
   const maximumAttempts = options.retry?.maximumAttempts;
   return (
     typeof maximumAttempts === "number" && Number.isInteger(maximumAttempts) && maximumAttempts > 0
